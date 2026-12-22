@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Floor plan editor - Home Assistant</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px system-ui,sans-serif;background:#1c1c1e;color:#eee;display:flex;flex-direction:column;height:100vh}
+#top{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 12px;background:#2a2a2d;border-bottom:1px solid #444}
+#body{flex:1;display:flex;min-height:0}
+dialog{background:#2a2a2d;color:#eee;border:1px solid #555;width:min(900px,90vw)}dialog::backdrop{background:#000a}
+aside{width:340px;min-width:340px;overflow:auto;padding:12px;background:#2a2a2d;border-right:1px solid #444}
+main{flex:1;min-width:0;padding:8px;display:flex}
+h3{margin:14px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#9ab}
+input,select,textarea,button{font:inherit;color:#eee;background:#3a3a3e;border:1px solid #555;border-radius:4px;padding:5px 7px}
+button{cursor:pointer}button:hover{background:#4a4a50}
+button.primary{background:#2d6cdf;border-color:#2d6cdf}
+.row{display:flex;gap:6px;margin:5px 0;align-items:center}.row>label{width:96px;color:#aaa}.row>input,.row>select{flex:1;min-width:0}
+input[type=color]{padding:0;height:28px;width:48px;flex:none}
+#wrap{background:#111;border:1px solid #444;overflow:auto;position:relative;flex:1}
+#sizer{position:relative}
+#stage{position:absolute;left:0;top:0;transform-origin:0 0;background:#e6e6e6 url(pianta.png) 0 0/100% 100%;user-select:none;touch-action:none}
+.menu{position:relative}.menu>summary{list-style:none;cursor:pointer;background:#3a3a3e;border:1px solid #555;border-radius:4px;padding:5px 9px}.menu>summary::-webkit-details-marker{display:none}
+.menu .dd{position:absolute;top:100%;left:0;margin-top:2px;background:#2f2f33;border:1px solid #555;border-radius:4px;min-width:210px;z-index:20;display:flex;flex-direction:column;padding:3px}
+.menu .dd button{text-align:left;border:0;background:none;padding:7px 10px}.menu .dd button:hover{background:#4a4a50}.menu .dd hr{border:0;border-top:1px solid #555;margin:3px 0;width:100%}
+.el{position:absolute;white-space:nowrap;cursor:grab;display:flex;align-items:center;justify-content:center;font-family:Roboto,system-ui,sans-serif;font-weight:500;text-shadow:0 0 3px #fff8}
+.el svg{display:block;fill:currentColor;filter:drop-shadow(0 0 2px #fff8)}
+.el.sel{outline:2px dashed #2d6cdf;outline-offset:3px}
+#list{border:1px solid #444;border-radius:4px;max-height:240px;overflow:auto}
+.item{display:flex;align-items:center;gap:6px;padding:4px 6px;border-bottom:1px solid #3a3a3a;cursor:pointer}
+.item.sel{background:#34415a}.item span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item svg{width:20px;height:20px}
+.icons{display:flex;gap:8px;margin:6px 0}
+.icons button{color:inherit;width:64px;height:64px;padding:0;display:flex;align-items:center;justify-content:center;background:#e6e6e6}
+.icons button.on{outline:3px solid #2d6cdf}
+.icons svg{width:40px;height:40px}
+.hint{color:#e8b339;font-size:12px;margin:4px 0}
+.hint.new{background:#4a3b10;padding:6px;border-radius:4px}
+textarea#yaml{width:100%;height:60vh;font-family:Consolas,monospace;font-size:12px;white-space:pre}
+.bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.muted{color:#999;font-size:12px}
+</style>
+</head>
+<body>
+<div id="top">
+ <b>Floor plan editor</b>
+ <button id="copyBtn" title="Copy YAML to clipboard" style="font-size:16px">📋 Copy</button>
+ <details class="menu" id="mFile"><summary>File ▾</summary><div class="dd">
+  <button id="yamlBtn">View YAML</button>
+  <button id="saveBtn">Save…</button>
+  <button id="fileBtn">Open .yaml file…</button>
+  <hr><button id="bgBtn">Load background PNG…</button>
+ </div></details>
+ <details class="menu" id="mView"><summary>View ▾</summary><div class="dd">
+  <button id="zin">Zoom in (+)</button>
+  <button id="zout">Zoom out (−)</button>
+ </div></details>
+ <span class="muted" id="zlab">100%</span>
+ <input type="file" id="file" accept=".yaml,.yml,.txt" hidden><input type="file" id="bgfile" accept="image/png,image/jpeg,image/webp" hidden>
+ <label class="muted">Dashboard width px <input id="refW" type="number" value="1600" min="400" max="4000" style="width:70px"></label>
+ <span class="muted" id="msg"></span>
+</div>
+<div id="body">
+<aside>
+ <h3 style="margin-top:0">Add device</h3>
+ <div class="row"><input id="newEntity" placeholder="e.g. sensor.living_room_temperature" list="known"><datalist id="known"></datalist></div>
+ <div class="row"><label>Type</label><select id="newType"></select><button class="primary" id="addBtn">Add</button></div>
+ <h3>Devices (<span id="count">0</span>)</h3>
+ <div id="list"></div>
+ <h3>Selected device</h3>
+ <div id="props"><div class="muted">None selected</div></div>
+</aside>
+<main><div id="wrap"><div id="sizer"><div id="stage"></div></div></div></main>
+</div>
+<dialog id="dlg">
+ <div class="bar"><b>YAML</b><button id="applyBtn">Import from text</button><button id="copyBtn2">Copy</button><button id="closeBtn">Close</button></div>
+ <textarea id="yaml" spellcheck="false"></textarea>
+ <div class="muted">Put the floor plan image in <code>config/www/</code> (served as <code>/local/&lt;file name&gt;</code>).</div>
+</dialog>
+<script src="js-yaml.min.js"></script>
+<script src="icons.js"></script>
+<script>
+let IMG_W=1600, IMG_H=714, bgName='pianta.png', zoom=1;
+// types: label, sample value, keywords used to guess the type from the entity id (IT + EN)
+const TYPES={
+ temperature:["Temperature","21.5 °C","temp"],humidity:["Humidity","48 %","umid|humid"],
+ power:["Power","120 W","potenza|power|watt"],energy:["Energy","3.2 kWh","energia|energy|kwh"],
+ voltage:["Voltage","230 V","tension|voltage|volt"],current:["Current","0.5 A","corrente|current|ampere"],
+ battery:["Battery","87 %","batter"],illuminance:["Illuminance","350 lx","lux|illumin|luminos"],
+ pressure:["Pressure","1013 hPa","press"],co2:["CO2","620 ppm","co2"],pm:["Particulates","12 µg/m³","pm25|pm10|pm2|pm1|polver"],
+ gas:["Gas","0 ppm","gas"],water:["Water","1.2 m³","acqua|water"],motion:["Motion","Detected","motion|movimento|pir"],
+ occupancy:["Occupancy","Occupied","occupan|presen"],door:["Door","Closed","porta|door"],window:["Window","Closed","finestra|window"],
+ smoke:["Smoke","OK","fumo|smoke"],leak:["Leak","OK","leak|perdita|allag"],
+ light:["Light","On","^light\\."],switch:["Switch","On","^switch\\."],outlet:["Outlet","On","presa|outlet|plug"],
+ climate:["Climate","20 °C","^climate\\."],fan:["Fan","On","^fan\\."],cover:["Cover / shutter","Open","^cover\\.|tapparell|shutter"],
+ lock:["Lock","Locked","^lock\\."],camera:["Camera","Idle","^camera\\."],media:["Media","Play","^media_player\\."],
+ vacuum:["Vacuum","Docked","^vacuum\\."],person:["Person","Home","^person\\.|^device_tracker\\."],
+ signal:["Signal","-60 dBm","rssi|signal|wifi|linkquality"],timestamp:["Date/time","12:30","timestamp|last_seen|ultimo"],
+ alarm:["Alarm","Disarmed","^alarm_control_panel\\."],generic:["Other","—",""]
+};
+const ORDER=["light","switch","outlet","climate","fan","cover","lock","camera","media","vacuum","person","alarm","smoke","leak","motion","occupancy","door","window","temperature","humidity","power","energy","voltage","current","battery","illuminance","pressure","co2","pm","gas","water","signal","timestamp"];
+const ACT_DEF=t=>({light:'toggle',switch:'toggle',outlet:'toggle',fan:'toggle',cover:'cover'}[t]||'more-info');
+function guessType(e){e=e.toLowerCase();
+ // specific domains first, then keywords
+ for(const t of ORDER){const k=TYPES[t][2];if(k&&new RegExp(k).test(e))return t}
+ return "generic"}
+const state={devices:[],typeIcons:{},sel:null,seen:{}};
+let uid=1;
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem("pianta-editor",JSON.stringify({devices:state.devices,typeIcons:state.typeIcons,refW:$("refW").value}))}
+function load(){try{const s=JSON.parse(localStorage.getItem("pianta-editor")||"null");if(s){state.devices=s.devices||[];state.typeIcons=s.typeIcons||{};if(s.refW)$("refW").value=s.refW;state.devices.forEach(d=>{d.id=uid++;d.action=d.action||ACT_DEF(d.type)})}}catch(e){}}
+const _c=JSON.parse(localStorage.getItem("mdi-cache")||"{}");Object.assign(window.MDI,_c);const _pend={};
+function loadIcon(n){if(_pend[n])return;_pend[n]=1;
+ fetch("https://cdn.jsdelivr.net/npm/@mdi/svg@7/svg/"+n+".svg").then(r=>r.ok?r.text():Promise.reject()).then(t=>{const m=t.match(/ d="([^"]+)"/);if(!m)return;MDI[n]=m[1];_c[n]=m[1];localStorage.setItem("mdi-cache",JSON.stringify(_c));render()}).catch(()=>{})}
+function svg(icon,size){const nn=iconName(icon);if(nn&&!MDI[nn]&&/^[a-z0-9-]+$/.test(nn))loadIcon(nn);const p=(window.MDI||{})[iconName(icon)];return `<svg viewBox="0 0 24 24" width="${size}" height="${size}">${p?`<path d="${p}"/>`:'<circle cx="12" cy="12" r="5"/>'}</svg>`}
+const iconName=i=>(i||"").replace(/^mdi:/,"");
+
+// ---------- stage ----------
+const stage=$("stage"),wrap=$("wrap");
+function fit(){const w=+$("refW").value||IMG_W,h=w*IMG_H/IMG_W;stage.style.width=w+"px";stage.style.height=h+"px";
+ stage.style.transform=`scale(${zoom})`;$("sizer").style.width=w*zoom+"px";$("sizer").style.height=h*zoom+"px";$("zlab").textContent=Math.round(zoom*100)+"%"}
+function setZoom(z){zoom=Math.min(4,Math.max(0.25,+z.toFixed(2)));fit()}
+function setBg(url,name,w,h){stage.style.backgroundImage=`url("${url}")`;IMG_W=w;IMG_H=h;bgName=name;$("refW").value=w;fit();render()}
+const hasToggle=d=>d.action==="toggle"&&d.mode!=="text";
+function layout(d){const isz=Math.round(d.size*1.6),tsz=Math.round(d.size*2.2),cic=Math.round(d.size*1.4),pad=Math.round(d.size*0.4),box=cic+2*pad+4,L={isz,tsz,cic,pad,box,gap:box+8};
+ let cur=d.mode==="text"?0:isz/2;
+ if(hasToggle(d)){L.yT=Math.round(cur+tsz/2);cur+=tsz}
+ if(d.mode==="both"){L.yL=Math.round(cur+d.size*0.7);cur+=d.size*1.4}else if(d.mode==="text"){L.yL=0;cur=d.size*0.7}
+ L.yC=Math.round(cur+box/2+6);return L}
+function render(){
+ stage.innerHTML="";
+ for(const d of state.devices){
+  const el=document.createElement("div");el.className="el"+(d.id===state.sel?" sel":"");
+  el.style.cssText+=`left:${d.left}%;top:${d.top}%;color:${d.color};font-size:${d.size}px;transform:translate(-50%,-50%)`;
+  const L=layout(d),isz=L.isz;
+  const sample=TYPES[d.type]?TYPES[d.type][1]:"";
+  const text=(d.prefix?d.prefix+" ":"")+sample;
+  if(d.mode==="icon")el.innerHTML=svg(d.icon,isz);
+  else if(d.mode==="text")el.textContent=text;
+  else{el.innerHTML=svg(d.icon,isz);const l=document.createElement("div");l.textContent=text;l.style.cssText=`position:absolute;left:50%;top:50%;transform:translate(-50%,calc(-50% + ${L.yL}px))`;el.appendChild(l)}
+  if(hasToggle(d)){const t=document.createElement('div');t.style.cssText=`position:absolute;left:50%;top:50%;transform:translate(-50%,calc(-50% + ${L.yT}px));display:flex;color:#2e9e44;pointer-events:none`;t.innerHTML=svg('mdi:toggle-switch',L.tsz);el.appendChild(t)}
+  if(d.action==="cover"){[["arrow-up",-1],["stop",0],["arrow-down",1]].forEach(([n,k])=>{const b=document.createElement("div");b.style.cssText=`position:absolute;left:50%;top:50%;transform:translate(calc(-50% + ${k*L.gap}px),calc(-50% + ${L.yC}px));display:flex;pointer-events:none;background:#ffffffd9;border:2px solid ${d.color};border-radius:50%;padding:${L.pad}px;box-shadow:0 1px 4px #0005`;b.innerHTML=svg("mdi:"+n,L.cic);el.appendChild(b)})}
+  el.title=d.entity;
+  el.addEventListener("pointerdown",ev=>startDrag(ev,d,el));
+  stage.appendChild(el)}
+ renderList();renderProps();$("yaml").value=toYaml();$("count").textContent=state.devices.length;save()}
+function startDrag(ev,d,el){ev.preventDefault();state.sel=d.id;el.setPointerCapture(ev.pointerId);
+ const move=e=>{const r=stage.getBoundingClientRect();
+  d.left=+Math.min(100,Math.max(0,(e.clientX-r.left)/r.width*100)).toFixed(2);
+  d.top=+Math.min(100,Math.max(0,(e.clientY-r.top)/r.height*100)).toFixed(2);
+  el.style.left=d.left+"%";el.style.top=d.top+"%"};
+ const up=()=>{el.removeEventListener("pointermove",move);el.removeEventListener("pointerup",up);render()};
+ el.addEventListener("pointermove",move);el.addEventListener("pointerup",up);
+ renderList();renderProps()}
+
+// ---------- lista ----------
+function renderList(){const L=$("list");L.innerHTML="";
+ if(!state.devices.length){L.innerHTML='<div class="item muted">No devices</div>';return}
+ for(const d of state.devices){const r=document.createElement("div");r.className="item"+(d.id===state.sel?" sel":"");
+  r.innerHTML=`<span style="color:${d.color}"></span><span></span><button title="Remove">✕</button>`;
+  r.children[0].outerHTML=`<i style="color:${d.color};display:flex;background:#e6e6e6;border-radius:4px;padding:2px">${svg(d.icon,20)}</i>`;
+  r.children[1].textContent=d.entity;
+  r.onclick=e=>{if(e.target.tagName==="BUTTON")return;state.sel=d.id;render()};
+  r.lastChild.onclick=()=>{state.devices=state.devices.filter(x=>x!==d);if(state.sel===d.id)state.sel=null;render()};
+  L.appendChild(r)}}
+
+// ---------- properties ----------
+let newTypeNotice=null;
+function renderProps(){const P=$("props"),d=state.devices.find(x=>x.id===state.sel);
+ if(!d){P.innerHTML='<div class="muted">None selected</div>';return}
+ const opts=Object.keys(TYPES).map(t=>`<option value="${t}"${t===d.type?" selected":""}>${TYPES[t][0]}</option>`).join("");
+ const sugg=(MDI_TYPES[d.type]||MDI_TYPES.generic);
+ const isNew=newTypeNotice===d.type&&state.sel===d.id;
+ P.innerHTML=`
+ <div class="row"><label>Entity</label><input data-k="entity" value="${d.entity}"></div>
+ <div class="row"><label>Type</label><select data-k="type">${opts}</select></div>
+ <div class="row"><label>Show</label><select data-k="mode">${[["both","Icon + value"],["icon","Icon only"],["text","Value only"]].map(([v,t])=>`<option value="${v}"${d.mode===v?" selected":""}>${t}</option>`).join("")}</select></div>
+ <div class="row"><label>Tap action</label><select data-k="action">${[["more-info","Open HA dialog (more-info)"],["toggle","Toggle switch (on/off)"],["cover","Cover: up / stop / down"],["none","None"]].map(([v,t])=>`<option value="${v}"${d.action===v?" selected":""}>${t}</option>`).join("")}</select></div>
+ <div class="row"><label>Text prefix</label><input data-k="prefix" value="${d.prefix||""}" placeholder="optional"></div>
+ <div class="row"><label>Color</label><input type="color" data-k="color" value="${d.color}"><input data-k="color" value="${d.color}" style="max-width:90px"></div>
+ <div class="row"><label>Size</label><input type="range" data-k="size" min="8" max="64" value="${d.size}"><span>${d.size}px</span></div>
+ <div class="row"><label>Position</label><input data-k="left" type="number" step="0.1" value="${d.left}"><input data-k="top" type="number" step="0.1" value="${d.top}"><span class="muted">% x / y</span></div>
+ <div class="${isNew?"hint new":"hint"}">${isNew?"New sensor type: pick one of the 3 suggested icons.":"Suggested icons for this type:"}</div>
+ <div class="icons" style="color:${d.color}">${sugg.map(n=>`<button data-icon="mdi:${n}" class="${iconName(d.icon)===n?"on":""}" title="mdi:${n}">${svg(n,40)}</button>`).join("")}</div>
+ <div class="row"><label>Icon (mdi)</label><input data-k="icon" value="${d.icon}" placeholder="mdi:thermometer"></div>`;
+ P.querySelectorAll("[data-k]").forEach(inp=>inp.addEventListener(inp.tagName==="SELECT"||inp.type==="range"||inp.type==="color"?"input":"change",()=>{
+  let v=inp.value;const k=inp.dataset.k;
+  if(["size","left","top"].includes(k))v=+v;
+  if(k==="color"&&!/^#[0-9a-f]{6}$/i.test(v))return;
+  if(k==="type"){d.type=v;d.action=ACT_DEF(v);const ic=state.typeIcons[v];d.icon="mdi:"+(ic||MDI_TYPES[v][0]);if(!ic){newTypeNotice=v}}
+  else d[k]=v;
+  if(k==="icon")state.typeIcons[d.type]=iconName(v);
+  render()}));
+ P.querySelectorAll("[data-icon]").forEach(b=>b.onclick=()=>{d.icon=b.dataset.icon;state.typeIcons[d.type]=iconName(d.icon);newTypeNotice=null;render()})}
+
+// ---------- aggiunta ----------
+function addDevice(entity,type,extra={}){
+ entity=entity.trim();if(!/^[a-z_]+\.[\w]+$/i.test(entity)){msg("Invalid entity (format domain.name)");return null}
+ type=type&&type!=="auto"?type:guessType(entity);
+ const known=state.typeIcons[type];
+ const d=Object.assign({id:uid++,entity,type,icon:"mdi:"+(known||MDI_TYPES[type][0]),mode:"both",prefix:"",action:ACT_DEF(type),
+  left:50+(state.devices.length%5)*2,top:50+(state.devices.length%5)*2,color:"#1a1a1a",size:16},extra);
+ if(!known&&!extra.icon){newTypeNotice=type}
+ state.devices.push(d);state.sel=d.id;return d}
+$("newType").innerHTML='<option value="auto">auto</option>'+Object.keys(TYPES).map(t=>`<option value="${t}">${TYPES[t][0]}</option>`).join("");
+$("addBtn").onclick=()=>{const d=addDevice($("newEntity").value,$("newType").value);if(d){$("newEntity").value="";render()}};
+$("newEntity").addEventListener("keydown",e=>{if(e.key==="Enter")$("addBtn").click()});
+function msg(t){$("msg").textContent=t;clearTimeout(msg.t);msg.t=setTimeout(()=>$("msg").textContent="",4000)}
+
+// ---------- YAML ----------
+function toYaml(){
+ const els=[];
+ for(const d of state.devices){
+  const pos={top:d.top+"%",left:d.left+"%"};
+  const L=layout(d),isz=L.isz;
+  if(d.mode!=="text"){
+   els.push({type:"state-icon",entity:d.entity,icon:d.icon,style:{...pos,color:d.color,"--mdc-icon-size":isz+"px"}})}
+  const act=a=>a==="cover"?{action:"more-info"}:a==="none"?{action:"none"}:{action:a};
+  if(d.mode!=="text"){els[els.length-1].tap_action=act(d.action)}
+  if(d.mode!=="icon"){
+   const st={...pos,color:d.color,"font-size":d.size+"px","font-weight":"500"};
+   if(d.mode==="both")st.transform=`translate(-50%, calc(-50% + ${L.yL}px))`;
+   const e={type:"state-label",entity:d.entity};if(d.prefix)e.prefix=d.prefix+" ";e.tap_action=act(d.action);e.style=st;els.push(e)}
+  if(hasToggle(d)){const tst=(c)=>({...pos,color:c,"--mdc-icon-size":L.tsz+"px",transform:`translate(-50%, calc(-50% + ${L.yT}px))`});
+   els.push({type:"conditional",conditions:[{entity:d.entity,state:"on"}],elements:[{type:"state-icon",entity:d.entity,icon:"mdi:toggle-switch",tap_action:{action:"toggle"},style:tst("#2e9e44")}]});
+   els.push({type:"conditional",conditions:[{entity:d.entity,state_not:"on"}],elements:[{type:"state-icon",entity:d.entity,icon:"mdi:toggle-switch-off",tap_action:{action:"toggle"},style:tst("#888888")}]})}
+  if(d.action==="cover"){
+   [["arrow-up","open_cover",-1],["stop","stop_cover",0],["arrow-down","close_cover",1]].forEach(([n,svc,k])=>els.push({type:"icon",icon:"mdi:"+n,
+    tap_action:{action:"perform-action",perform_action:"cover."+svc,target:{entity_id:d.entity}},
+    style:{...pos,color:d.color,"--mdc-icon-size":L.cic+"px","background-color":"rgba(255,255,255,0.85)",border:"2px solid "+d.color,"border-radius":"50%",padding:L.pad+"px",transform:`translate(calc(-50% + ${k*L.gap}px), calc(-50% + ${L.yC}px))`}}))}}
+ const doc={views:[{title:"Floor plan",path:"pianta",panel:true,cards:[{type:"picture-elements",image:"/local/"+bgName,elements:els}]}]};
+ return jsyaml.dump(doc,{lineWidth:-1,quotingType:"'",noRefs:true})}
+function fromYaml(text){
+ const doc=jsyaml.load(text);let els=null;
+ (function find(o){if(els||!o||typeof o!=="object")return;
+  if(o.type==="picture-elements"&&Array.isArray(o.elements)){els=o.elements;return}
+  if(Array.isArray(o)&&o.length&&o.every(x=>x&&x.type&&x.style)&&!o.some(x=>x.views)){els=o;return}
+  for(const k in o)find(o[k])})(doc);
+ if(!els)throw new Error("No picture-elements card found");
+ const num=s=>parseFloat(String(s));
+ const out=[];
+ const covers=new Set();
+ for(const e of els){const t=e&&e.tap_action;if(t&&String(t.perform_action||t.service||"").startsWith("cover.")){const id=t.target&&t.target.entity_id||(t.data&&t.data.entity_id);if(id)covers.add(id)}}
+ for(const e of els){if(!e||!e.entity||!e.style)continue;
+  const l=num(e.style.left),t=num(e.style.top);if(isNaN(l)||isNaN(t))continue;
+  const ta=e.tap_action&&e.tap_action.action;
+  const col=e.style.color||"#1a1a1a",fs=num(e.style["font-size"]);
+  if(e.type==="state-icon"||e.type==="icon"){
+   const isz=num(e.style["--mdc-icon-size"]);
+   out.push({entity:e.entity,type:guessType(e.entity),icon:e.icon||"mdi:eye",mode:"icon",prefix:"",action:ta||"more-info",left:l,top:t,color:col,size:isNaN(isz)?16:Math.round(isz/1.6)})}
+  else if(e.type==="state-label"){
+   const m=out.find(o=>o.entity===e.entity&&o.mode==="icon"&&o.left===l&&o.top===t);
+   const prefix=(e.prefix||"").trim();
+   if(m){m.mode="both";m.prefix=prefix;if(!isNaN(fs))m.size=fs}
+   else out.push({entity:e.entity,type:guessType(e.entity),icon:"mdi:"+MDI_TYPES[guessType(e.entity)][0],mode:"text",prefix,action:ta||"more-info",left:l,top:t,color:col,size:isNaN(fs)?16:fs})}}
+ out.forEach(o=>{if(covers.has(o.entity))o.action="cover"});
+ return out}
+function applyText(text){
+ try{const list=fromYaml(text);state.devices=[];state.sel=null;
+  for(const o of list){const d=addDevice(o.entity,o.type,o);if(d)state.typeIcons[d.type]??=iconName(d.icon)}
+  newTypeNotice=null;state.sel=null;render();msg(`Imported ${list.length} devices`)}
+ catch(e){msg("YAML error: "+e.message)}}
+$("applyBtn").onclick=()=>{applyText($("yaml").value);$("dlg").close()};
+$("yamlBtn").onclick=()=>$("dlg").showModal();$("closeBtn").onclick=()=>$("dlg").close();
+$("copyBtn2").onclick=()=>$("copyBtn").click();
+$("copyBtn").onclick=()=>{$("yaml").select();navigator.clipboard?navigator.clipboard.writeText($("yaml").value).then(()=>msg("Copied")):(document.execCommand("copy"),msg("Copied"))};
+$("saveBtn").onclick=async()=>{closeMenus();const txt=$("yaml").value;
+ if(window.showSaveFilePicker){try{const h=await window.showSaveFilePicker({suggestedName:"pianta.yaml",types:[{description:"YAML",accept:{"text/yaml":[".yaml",".yml"]}}]});const w=await h.createWritable();await w.write(txt);await w.close();msg("Saved "+h.name);return}catch(e){if(e.name==="AbortError")return}}
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/yaml"}));a.download="pianta.yaml";a.click();msg("Saved to Downloads")};
+function closeMenus(){document.querySelectorAll("details.menu").forEach(d=>d.open=false)}
+document.addEventListener("click",e=>{document.querySelectorAll("details.menu").forEach(d=>{if(!d.contains(e.target))d.open=false})});
+document.querySelectorAll(".dd button").forEach(b=>b.addEventListener("click",()=>setTimeout(closeMenus,0)));
+$("zin").onclick=()=>setZoom(zoom*1.25);$("zout").onclick=()=>setZoom(zoom/1.25);
+addEventListener("keydown",e=>{if(e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA")return;if(e.key==="+"||e.key==="=")setZoom(zoom*1.25);if(e.key==="-")setZoom(zoom/1.25)});
+$("bgBtn").onclick=()=>$("bgfile").click();
+$("bgfile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f)return;const r=new FileReader();
+ r.onload=()=>{const im=new Image();im.onload=()=>{setBg(r.result,f.name,im.naturalWidth,im.naturalHeight);
+  try{localStorage.setItem("pianta-bg",JSON.stringify({url:r.result,name:f.name,w:im.naturalWidth,h:im.naturalHeight}))}catch(_){msg("Background loaded (too large to remember after restart)");return}
+  msg(`Background ${f.name}: dashboard ${im.naturalWidth}×${im.naturalHeight}px. Copy it to config/www/`)};im.src=r.result};r.readAsDataURL(f)};
+try{const b=JSON.parse(localStorage.getItem("pianta-bg")||"null");if(b){stage.style.backgroundImage=`url("${b.url}")`;IMG_W=b.w;IMG_H=b.h;bgName=b.name}}catch(_){}
+$("fileBtn").onclick=()=>$("file").click();
+$("file").onchange=async e=>{const f=e.target.files[0];if(f)applyText(await f.text());e.target.value=""};
+$("refW").addEventListener("input",()=>{fit();save()});
+addEventListener("resize",fit);
+load();fit();render();
+</script>
+</body>
+</html>
