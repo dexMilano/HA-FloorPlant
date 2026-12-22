@@ -61,6 +61,7 @@ Drag the thin vertical bar between the sidebar and the map to make the sidebar w
 ### Background image and zoom
 
 - **File > Load background PNG...** replaces the floor plan. The dashboard width is set automatically from the image width.
+- The **Transparency** slider (next to the zoom buttons) fades the background image towards white, from 0% (fully visible) to 90%. It is shown in the editor and exported to the YAML, so the dashboard looks the same. Home Assistant's `picture-elements` card has no plain opacity option, and a real `opacity` would fade the plan into the (often dark) card background instead of white. So the YAML uses the card's `state_filter` with the always-present `sun.sun` entity and the filter `invert(100%) brightness(NN%) invert(100%)`; nothing needs to be installed. This requires the default `sun` integration; at 0% nothing is added.
 - The **+** and **-** buttons at the top left of the map (or the `+` and `-` keys) zoom the editor view in and out, and the zoom level between them updates. Click the zoom level to see the original size of the background image, which is also the dashboard size (it cannot be edited); click it again to go back. Text and icon sizes in the preview are in the same pixels as the image. Zoom changes only the editor view: positions and YAML are not affected. Use the scroll bars to move around the map.
 
 ### YAML: copy, save, open, import

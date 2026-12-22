@@ -19,7 +19,9 @@ button.primary{background:#2d6cdf;border-color:#2d6cdf}
 input[type=color]{padding:0;height:28px;width:48px;flex:none}
 #wrap{background:#111;border:1px solid #444;overflow:auto;position:relative;flex:1}
 #sizer{position:relative}
-#stage{position:absolute;left:0;top:0;transform-origin:0 0;background:#e6e6e6 url(pianta.png) 0 0/100% 100%;user-select:none;touch-action:none}
+#stage{position:absolute;left:0;top:0;transform-origin:0 0;background:#e6e6e6;user-select:none;touch-action:none}
+#stage::before{content:"";position:absolute;inset:0;background:var(--bg,url(pianta.png)) 0 0/100% 100%;filter:var(--bgf,none);pointer-events:none}
+#bgt{width:90px;padding:0;height:14px}#zbar .bgl{color:#fff;font-size:12px;background:#000b;border-radius:10px;padding:2px 9px;margin-left:8px;display:flex;align-items:center;gap:6px}
 .menu{position:relative}.menu>summary{list-style:none;cursor:pointer;background:#3a3a3e;border:1px solid #555;border-radius:4px;padding:5px 9px}.menu>summary::-webkit-details-marker{display:none}
 .menu .dd{position:absolute;top:100%;left:0;margin-top:2px;background:#2f2f33;border:1px solid #555;border-radius:4px;min-width:210px;z-index:20;display:flex;flex-direction:column;padding:3px}
 .menu .dd button{text-align:left;border:0;background:none;padding:7px 10px}.menu .dd button:hover{background:#4a4a50}.menu .dd hr{border:0;border-top:1px solid #555;margin:3px 0;width:100%}
@@ -72,7 +74,7 @@ main{position:relative}#zbar{position:absolute;left:18px;top:14px;z-index:5;disp
  <div id="props"><div class="muted">None selected</div></div>
 </aside>
 <div id="split" title="Drag to resize the sidebar (double-click to reset)"></div>
-<main><div id="zbar"><button id="zout" title="Zoom out">−</button><button id="zlab" title="Click to show the original image size">Zoom 100%</button><button id="zin" title="Zoom in">+</button></div><div id="wrap"><div id="sizer"><div id="stage"></div></div></div></main>
+<main><div id="zbar"><button id="zout" title="Zoom out">−</button><button id="zlab" title="Click to show the original image size">Zoom 100%</button><button id="zin" title="Zoom in">+</button><label class="bgl" title="Background image transparency (exported to the YAML)">Transparency <input type="range" id="bgt" min="0" max="90" value="0"><span id="bgtv">100%</span></label></div><div id="wrap"><div id="sizer"><div id="stage"></div></div></div></main>
 </div>
 <dialog id="dlg">
  <div class="bar"><b>YAML</b><button id="applyBtn">Import from text</button><button id="copyBtn2">Copy</button><button id="closeBtn">Close</button></div>
@@ -138,9 +140,12 @@ const iconName=i=>(i||"").replace(/^mdi:/,"");
 const stage=$("stage"),wrap=$("wrap");
 function fit(){const w=IMG_W,h=IMG_H;stage.style.width=w+"px";stage.style.height=h+"px";
  stage.style.transform=`scale(${zoom})`;$("sizer").style.width=w*zoom+"px";$("sizer").style.height=h*zoom+"px";updZ()}
+let bgT=localStorage.getItem('pianta-bgt')!==null?+localStorage.getItem('pianta-bgt'):(localStorage.getItem('pianta-bgop')?100-localStorage.getItem('pianta-bgop'):0);
+const bgFilter=t=>`invert(100%) brightness(${100-t}%) invert(100%)`;
+function setBgT(v,noRender){bgT=Math.min(90,Math.max(0,Math.round(v)));stage.style.setProperty('--bgf',bgT?bgFilter(bgT):'none');$('bgt').value=bgT;$('bgtv').textContent=bgT+'%';localStorage.setItem('pianta-bgt',bgT);if(!noRender)render()}
 let showSize=false;function updZ(){$("zlab").textContent=showSize?`${IMG_W} × ${IMG_H} px · ${Math.round(zoom*100)}%`:"Zoom "+Math.round(zoom*100)+"%"}
 function setZoom(z){zoom=Math.min(4,Math.max(0.25,+z.toFixed(2)));fit()}
-function setBg(url,name,w,h){stage.style.backgroundImage=`url("${url}")`;IMG_W=w;IMG_H=h;bgName=name;fit();render()}
+function setBg(url,name,w,h){stage.style.setProperty("--bg",`url("${url}")`);IMG_W=w;IMG_H=h;bgName=name;fit();render()}
 const hasToggle=d=>d.action==="toggle"&&d.mode!=="text";
 function layout(d){const isz=d.iconSize,tsz=Math.round(Math.max(24,isz*1.4)),cic=Math.max(14,Math.round(isz*0.5)),pad=Math.round(cic*0.3),box=cic+2*pad+4,L={isz,tsz,cic,pad,box,gap:box+6};
  const pos=d.textPos||"below",fh=d.size*1.4;
@@ -261,7 +266,10 @@ function toYaml(){
    [["arrow-up","open_cover",-1],["stop","stop_cover",0],["arrow-down","close_cover",1]].forEach(([n,svc,k])=>els.push({type:"icon",icon:"mdi:"+n,
     tap_action:{action:"perform-action",perform_action:"cover."+svc,target:{entity_id:d.entity}},
     style:{...pos,color:d.iconColor,"--mdc-icon-size":L.cic+"px","background-color":"rgba(255,255,255,0.85)",border:"2px solid "+d.iconColor,"border-radius":"50%","box-sizing":"border-box",width:L.box+"px",height:L.box+"px",display:"flex","align-items":"center","justify-content":"center",padding:"0px",transform:`translate(calc(-50% + ${k*L.gap}px), calc(-50% + ${L.yC}px))`}}))}}
- const doc={views:[{title:"Floor plan",path:"pianta",panel:true,cards:[{type:"picture-elements",image:"/local/"+bgName,elements:els}]}]};
+ const card={type:"picture-elements",image:"/local/"+bgName};
+ if(bgT>0){const f=bgFilter(bgT);card.entity="sun.sun";card.state_filter={above_horizon:f,below_horizon:f,unavailable:f,unknown:f}}
+ card.elements=els;
+ const doc={views:[{title:"Floor plan",path:"pianta",panel:true,cards:[card]}]};
  return jsyaml.dump(doc,{lineWidth:-1,quotingType:"'",noRefs:true})}
 function parsePos(t){t=String(t||"");
  if(/calc\(\s*-100%/.test(t))return "left";
@@ -270,7 +278,7 @@ function parsePos(t){t=String(t||"");
 function fromYaml(text){
  const doc=jsyaml.load(text);let els=null;
  (function find(o){if(els||!o||typeof o!=="object")return;
-  if(o.type==="picture-elements"&&Array.isArray(o.elements)){els=o.elements;return}
+  if(o.type==="picture-elements"&&Array.isArray(o.elements)){els=o.elements;fromYaml.bgT=0;if(o.state_filter){const j=JSON.stringify(o.state_filter);let m=j.match(/invert\(100%\)\s*brightness\((\d+(?:\.\d+)?)%\)\s*invert\(100%\)/);if(m)fromYaml.bgT=100-m[1];else if(m=j.match(/opacity\((\d+(?:\.\d+)?)%\)/))fromYaml.bgT=100-m[1]}return}
   if(Array.isArray(o)&&o.length&&o.every(x=>x&&x.type&&x.style)&&!o.some(x=>x.views)){els=o;return}
   for(const k in o)find(o[k])})(doc);
  if(!els)throw new Error("No picture-elements card found");
@@ -293,7 +301,7 @@ function fromYaml(text){
  out.forEach(o=>{if(covers.has(o.entity))o.action="cover"});
  return out}
 function applyText(text){
- try{const list=fromYaml(text);state.devices=[];state.sel=null;
+ try{const list=fromYaml(text);if(fromYaml.bgT!==undefined)setBgT(fromYaml.bgT,true);state.devices=[];state.sel=null;
   for(const o of list){const d=addDevice(o.entity,o.type,o);if(d)state.typeIcons[d.type]??=iconName(d.icon)}
   newTypeNotice=null;state.sel=null;render();msg(`Imported ${list.length} devices`)}
  catch(e){msg("YAML error: "+e.message)}}
@@ -358,6 +366,7 @@ $("iassignBtn").onclick=()=>{const d=state.devices.find(x=>x.id===state.sel);if(
   up=()=>{sp.classList.remove("drag");sp.removeEventListener("pointermove",mv);sp.removeEventListener("pointerup",up);localStorage.setItem("pianta-side",parseInt(as.style.width))};
   sp.addEventListener("pointermove",mv);sp.addEventListener("pointerup",up)});
  sp.addEventListener("dblclick",()=>{as.style.width="340px";localStorage.removeItem("pianta-side")})})();
+$("bgt").addEventListener("input",()=>setBgT($("bgt").value));
 $("zlab").onclick=()=>{showSize=!showSize;updZ()};
 $("zin").onclick=()=>setZoom(zoom*1.25);$("zout").onclick=()=>setZoom(zoom/1.25);
 addEventListener("keydown",e=>{if(e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA")return;if(e.key==="+"||e.key==="=")setZoom(zoom*1.25);if(e.key==="-")setZoom(zoom/1.25)});
@@ -366,11 +375,11 @@ $("bgfile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f)retur
  r.onload=()=>{const im=new Image();im.onload=()=>{setBg(r.result,f.name,im.naturalWidth,im.naturalHeight);
   try{localStorage.setItem("pianta-bg",JSON.stringify({url:r.result,name:f.name,w:im.naturalWidth,h:im.naturalHeight}))}catch(_){msg("Background loaded (too large to remember after restart)");return}
   msg(`Background ${f.name}: dashboard ${im.naturalWidth}×${im.naturalHeight}px. Copy it to config/www/`)};im.src=r.result};r.readAsDataURL(f)};
-try{const b=JSON.parse(localStorage.getItem("pianta-bg")||"null");if(b){stage.style.backgroundImage=`url("${b.url}")`;IMG_W=b.w;IMG_H=b.h;bgName=b.name}}catch(_){}
+try{const b=JSON.parse(localStorage.getItem("pianta-bg")||"null");if(b){stage.style.setProperty("--bg",`url("${b.url}")`);IMG_W=b.w;IMG_H=b.h;bgName=b.name}}catch(_){}
 $("fileBtn").onclick=()=>$("file").click();
 $("file").onchange=async e=>{const f=e.target.files[0];if(f)applyText(await f.text());e.target.value=""};
 addEventListener("resize",fit);
-load();fit();render();
+setBgT(bgT,true);load();fit();render();
 </script>
 </body>
 </html>
