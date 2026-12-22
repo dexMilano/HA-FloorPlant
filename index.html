@@ -15,7 +15,7 @@ h3{margin:14px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.05e
 input,select,textarea,button{font:inherit;color:#eee;background:#3a3a3e;border:1px solid #555;border-radius:4px;padding:5px 7px}
 button{cursor:pointer}button:hover{background:#4a4a50}
 button.primary{background:#2d6cdf;border-color:#2d6cdf}
-.row{display:flex;gap:6px;margin:5px 0;align-items:center}.row>label{width:96px;color:#aaa}.row>input,.row>select{flex:1;min-width:0}
+.row{display:flex;gap:6px;margin:5px 0;align-items:center}.row>label{width:96px;color:#aaa}.row>input,.row>select{flex:1;min-width:0}.row>input[type=range]{padding:0}.row>.val{width:40px;text-align:right;font-size:12px;color:#ccc}
 input[type=color]{padding:0;height:28px;width:48px;flex:none}
 #wrap{background:#111;border:1px solid #444;overflow:auto;position:relative;flex:1}
 #sizer{position:relative}
@@ -43,7 +43,7 @@ main{position:relative}#zlab{position:absolute;left:18px;top:14px;z-index:5;back
 .menu .dd .info{padding:6px 10px;color:#aaa;font-size:12px}
 #igrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px;height:60vh;overflow:auto;align-content:start;margin-top:6px}
 #igrid button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 2px;font-size:10px;background:#e6e6e6;color:#222;border:1px solid #bbb;word-break:break-all}
-#igrid svg{width:32px;height:32px;fill:currentColor}
+#igrid svg{width:32px;height:32px;fill:currentColor}#igrid button.on{outline:3px solid #2d6cdf;background:#cfe0ff}
 </style>
 </head>
 <body>
@@ -83,9 +83,11 @@ main{position:relative}#zlab{position:absolute;left:18px;top:14px;z-index:5;back
  <div class="muted">Put the floor plan image in <code>config/www/</code> (served as <code>/local/&lt;file name&gt;</code>).</div>
 </dialog>
 <dialog id="idlg">
- <div class="bar"><b>All icons</b><input id="isearch" placeholder="search, e.g. blinds" style="flex:1"><span class="muted" id="icount"></span><button id="icloseBtn">Close</button></div>
- <div class="muted" style="margin:4px 0">Click an icon to copy its name (<code>mdi:name</code>). If a device is selected it is also put in its Icon field.</div>
+ <div class="bar"><b>All icons</b><input id="isearch" placeholder="search, e.g. blinds" style="flex:1"><span class="muted" id="icount"></span></div>
+ <div class="muted" style="margin:4px 0">Click an icon to select it, then use the buttons below.</div>
  <div id="igrid"></div>
+ <div class="bar" style="margin-top:8px"><span id="isel" style="flex:1;font-family:Consolas,monospace">Nothing selected</span>
+  <button id="icopyBtn" disabled>Copy</button><button id="iassignBtn" class="primary" disabled>Assign</button><button id="icloseBtn">Close</button></div>
 </dialog>
 <script src="js-yaml.min.js"></script>
 <script src="icons.js"></script>
@@ -118,7 +120,7 @@ const state={devices:[],typeIcons:{},sel:null,seen:{}};
 let uid=1;
 const $=id=>document.getElementById(id);
 function save(){localStorage.setItem("pianta-editor",JSON.stringify({devices:state.devices,typeIcons:state.typeIcons}))}
-function load(){try{const s=JSON.parse(localStorage.getItem("pianta-editor")||"null");if(s){state.devices=s.devices||[];state.typeIcons=s.typeIcons||{};state.devices.forEach(d=>{d.id=uid++;d.action=d.action||ACT_DEF(d.type);d.textPos=d.textPos||"below";if(!d.iconSize)d.iconSize=Math.round(d.size*1.6)})}}catch(e){}}
+function load(){try{const s=JSON.parse(localStorage.getItem("pianta-editor")||"null");if(s){state.devices=s.devices||[];state.typeIcons=s.typeIcons||{};state.devices.forEach(d=>{d.id=uid++;d.action=d.action||ACT_DEF(d.type);d.textPos=d.textPos||"below";d.iconColor=d.iconColor||d.color;if(!d.iconSize)d.iconSize=Math.round(d.size*1.6)})}}catch(e){}}
 let allLoading=null;
 function loadAll(){if(window.MDI_ALL)return Promise.resolve();if(allLoading)return allLoading;
  allLoading=new Promise(res=>{const sc=document.createElement("script");sc.src="mdi-all.js";sc.onload=()=>res();sc.onerror=()=>res();document.head.appendChild(sc)});return allLoading}
@@ -155,11 +157,12 @@ function render(skipProps){
   const L=layout(d),isz=L.isz;
   const sample=TYPES[d.type]?TYPES[d.type][1]:"";
   const text=(d.prefix?d.prefix+" ":"")+sample;
-  if(d.mode==="icon")el.innerHTML=svg(d.icon,isz);
+  const ICO=n=>`<span style="display:flex;color:${d.iconColor}">${svg(n,isz)}</span>`;
+  if(d.mode==="icon")el.innerHTML=ICO(d.icon);
   else if(d.mode==="text")el.textContent=text;
-  else{el.innerHTML=svg(d.icon,isz);const l=document.createElement("div");l.textContent=text;l.style.cssText=`position:absolute;left:50%;top:50%;transform:${L.labelTransform()}`;el.appendChild(l)}
+  else{el.innerHTML=ICO(d.icon);const l=document.createElement("div");l.textContent=text;l.style.cssText=`position:absolute;left:50%;top:50%;transform:${L.labelTransform()}`;el.appendChild(l)}
   if(hasToggle(d)){const t=document.createElement('div');t.style.cssText=`position:absolute;left:50%;top:50%;transform:translate(-50%,calc(-50% + ${L.yT}px));display:flex;color:#2e9e44;pointer-events:none`;t.innerHTML=svg('mdi:toggle-switch',L.tsz);el.appendChild(t)}
-  if(d.action==="cover"){[["arrow-up",-1],["stop",0],["arrow-down",1]].forEach(([n,k])=>{const b=document.createElement("div");b.style.cssText=`position:absolute;left:50%;top:50%;transform:translate(calc(-50% + ${k*L.gap}px),calc(-50% + ${L.yC}px));display:flex;pointer-events:none;box-sizing:border-box;width:${L.box}px;height:${L.box}px;align-items:center;justify-content:center;background:#ffffffd9;border:2px solid ${d.color};border-radius:50%;box-shadow:0 1px 4px #0005`;b.innerHTML=svg("mdi:"+n,L.cic);el.appendChild(b)})}
+  if(d.action==="cover"){[["arrow-up",-1],["stop",0],["arrow-down",1]].forEach(([n,k])=>{const b=document.createElement("div");b.style.cssText=`position:absolute;left:50%;top:50%;transform:translate(calc(-50% + ${k*L.gap}px),calc(-50% + ${L.yC}px));display:flex;pointer-events:none;box-sizing:border-box;width:${L.box}px;height:${L.box}px;align-items:center;justify-content:center;background:#ffffffd9;color:${d.iconColor};border:2px solid ${d.iconColor};border-radius:50%;box-shadow:0 1px 4px #0005`;b.innerHTML=svg("mdi:"+n,L.cic);el.appendChild(b)})}
   el.title=d.entity;
   el.addEventListener("pointerdown",ev=>startDrag(ev,d,el));
   stage.appendChild(el)}
@@ -178,7 +181,7 @@ function renderList(){const L=$("list");L.innerHTML="";
  if(!state.devices.length){L.innerHTML='<div class="item muted">No devices</div>';return}
  for(const d of state.devices){const r=document.createElement("div");r.className="item"+(d.id===state.sel?" sel":"");
   r.innerHTML=`<span style="color:${d.color}"></span><span></span><button title="Remove">✕</button>`;
-  r.children[0].outerHTML=`<i style="color:${d.color};display:flex;background:#e6e6e6;border-radius:4px;padding:2px">${svg(d.icon,20)}</i>`;
+  r.children[0].outerHTML=`<i style="color:${d.iconColor};display:flex;background:#e6e6e6;border-radius:4px;padding:2px">${svg(d.icon,20)}</i>`;
   r.children[1].textContent=d.entity;
   r.onclick=e=>{if(e.target.tagName==="BUTTON")return;state.sel=d.id;render()};
   r.lastChild.onclick=()=>{state.devices=state.devices.filter(x=>x!==d);if(state.sel===d.id)state.sel=null;render()};
@@ -198,21 +201,21 @@ function renderProps(){const P=$("props"),d=state.devices.find(x=>x.id===state.s
  <div class="row"><label>Tap action</label><select data-k="action">${[["more-info","Open HA dialog (more-info)"],["toggle","Toggle switch (on/off)"],["cover","Cover: up / stop / down"],["none","None"]].map(([v,t])=>`<option value="${v}"${d.action===v?" selected":""}>${t}</option>`).join("")}</select></div>
  <div class="row"><label>Text position</label><select data-k="textPos"${d.mode==="both"?"":" disabled"}>${[["below","Below icon"],["above","Above icon"],["right","Right of icon"],["left","Left of icon"]].map(([v,t])=>`<option value="${v}"${(d.textPos||"below")===v?" selected":""}>${t}</option>`).join("")}</select></div>
  <div class="row"><label>Text prefix</label><input data-k="prefix" value="${d.prefix||""}" placeholder="optional"></div>
- <div class="row"><label>Color</label><input type="color" data-k="color" value="${d.color}"><input data-k="color" value="${d.color}" style="max-width:90px"></div>
- <div class="row"><label>Icon size</label><input type="range" data-k="iconSize" min="12" max="96" value="${d.iconSize}"><span>${d.iconSize}px</span></div>
- <div class="row"><label>Font size</label><input type="range" data-k="size" min="8" max="64" value="${d.size}"><span>${d.size}px</span></div>
+ <div class="row"><label>Icon size</label><input type="range" data-k="iconSize" min="12" max="96" value="${d.iconSize}"><span class="val">${d.iconSize}px</span><input type="color" data-k="iconColor" value="${d.iconColor}" title="Icon color"></div>
+ <div class="row"><label>Font size</label><input type="range" data-k="size" min="8" max="64" value="${d.size}"><span class="val">${d.size}px</span><input type="color" data-k="color" value="${d.color}" title="Text color"></div>
  <div class="row"><label>Position</label><input data-k="left" type="number" step="0.1" value="${d.left}"><input data-k="top" type="number" step="0.1" value="${d.top}"><span class="muted">% x / y</span></div>
  <div class="${isNew?"hint new":"hint"}">${isNew?"New sensor type: pick one of the 5 suggested icons.":"Suggested icons for this type:"}</div>
- <div class="icons" style="color:${d.color}">${sugg.map(n=>`<button data-icon="mdi:${n}" class="${iconName(d.icon)===n?"on":""}" title="mdi:${n}">${svg(n,34)}</button>`).join("")}</div>
- <div class="row"><label>Icon (mdi)</label><input data-k="icon" value="${d.icon}" placeholder="mdi:thermometer"></div>`;
+ <div class="icons" style="color:${d.iconColor}">${sugg.map(n=>`<button data-icon="mdi:${n}" class="${iconName(d.icon)===n?"on":""}" title="mdi:${n}">${svg(n,34)}</button>`).join("")}</div>
+ <div class="row"><label>Icon (mdi)</label><input data-k="icon" value="${d.icon}" placeholder="mdi:thermometer"><button id="browseBtn" title="Browse all icons">Browse…</button></div>`;
  P.querySelectorAll("[data-k]").forEach(inp=>inp.addEventListener(inp.tagName==="SELECT"||inp.type==="range"||inp.type==="color"?"input":"change",()=>{
   let v=inp.value;const k=inp.dataset.k;
   if(["size","iconSize","left","top"].includes(k))v=+v;
-  if(k==="color"&&!/^#[0-9a-f]{6}$/i.test(v))return;
+  if((k==="color"||k==="iconColor")&&!/^#[0-9a-f]{6}$/i.test(v))return;
   if(k==="type"){d.type=v;d.action=ACT_DEF(v);const ic=state.typeIcons[v];d.icon="mdi:"+(ic||MDI_TYPES[v][0]);if(!ic){newTypeNotice=v}}
   else d[k]=v;
   if(k==="icon")state.typeIcons[d.type]=iconName(v);
-  if(inp.type==="range"){inp.nextElementSibling.textContent=v+"px";render(true)}else render()}));
+  if(inp.type==="range"){inp.nextElementSibling.textContent=v+"px";render(true)}else if(inp.type==="color"){if(k==="iconColor"){const ic=P.querySelector(".icons");if(ic)ic.style.color=v}render(true)}else render()}));
+ const bb=P.querySelector("#browseBtn");if(bb)bb.onclick=()=>openIcons(true);
  P.querySelectorAll("[data-icon]").forEach(b=>b.onclick=()=>{d.icon=b.dataset.icon;state.typeIcons[d.type]=iconName(d.icon);newTypeNotice=null;render()})}
 
 // ---------- aggiunta ----------
@@ -222,6 +225,7 @@ function addDevice(entity,type,extra={}){
  const known=state.typeIcons[type];
  const d=Object.assign({id:uid++,entity,type,icon:"mdi:"+(known||MDI_TYPES[type][0]),mode:"both",prefix:"",action:ACT_DEF(type),
   left:50+(state.devices.length%5)*2,top:50+(state.devices.length%5)*2,color:"#1a1a1a",size:16,iconSize:26,textPos:"below"},extra);
+ if(!d.iconColor)d.iconColor=d.color;
  if(!known&&!extra.icon){newTypeNotice=type}
  state.devices.push(d);state.sel=d.id;return d}
 $("newType").innerHTML='<option value="auto">auto</option>'+Object.keys(TYPES).map(t=>`<option value="${t}">${TYPES[t][0]}</option>`).join("");
@@ -236,7 +240,7 @@ function toYaml(){
   const pos={top:d.top+"%",left:d.left+"%"};
   const L=layout(d),isz=L.isz;
   if(d.mode!=="text"){
-   els.push({type:"state-icon",entity:d.entity,icon:d.icon,style:{...pos,color:d.color,"--mdc-icon-size":isz+"px"}})}
+   els.push({type:"state-icon",entity:d.entity,icon:d.icon,style:{...pos,color:d.iconColor,"--mdc-icon-size":isz+"px"}})}
   const act=a=>a==="cover"?{action:"more-info"}:a==="none"?{action:"none"}:{action:a};
   if(d.mode!=="text"){els[els.length-1].tap_action=act(d.action)}
   if(d.mode!=="icon"){
@@ -249,7 +253,7 @@ function toYaml(){
   if(d.action==="cover"){
    [["arrow-up","open_cover",-1],["stop","stop_cover",0],["arrow-down","close_cover",1]].forEach(([n,svc,k])=>els.push({type:"icon",icon:"mdi:"+n,
     tap_action:{action:"perform-action",perform_action:"cover."+svc,target:{entity_id:d.entity}},
-    style:{...pos,color:d.color,"--mdc-icon-size":L.cic+"px","background-color":"rgba(255,255,255,0.85)",border:"2px solid "+d.color,"border-radius":"50%","box-sizing":"border-box",width:L.box+"px",height:L.box+"px",display:"flex","align-items":"center","justify-content":"center",padding:"0px",transform:`translate(calc(-50% + ${k*L.gap}px), calc(-50% + ${L.yC}px))`}}))}}
+    style:{...pos,color:d.iconColor,"--mdc-icon-size":L.cic+"px","background-color":"rgba(255,255,255,0.85)",border:"2px solid "+d.iconColor,"border-radius":"50%","box-sizing":"border-box",width:L.box+"px",height:L.box+"px",display:"flex","align-items":"center","justify-content":"center",padding:"0px",transform:`translate(calc(-50% + ${k*L.gap}px), calc(-50% + ${L.yC}px))`}}))}}
  const doc={views:[{title:"Floor plan",path:"pianta",panel:true,cards:[{type:"picture-elements",image:"/local/"+bgName,elements:els}]}]};
  return jsyaml.dump(doc,{lineWidth:-1,quotingType:"'",noRefs:true})}
 function parsePos(t){t=String(t||"");
@@ -273,12 +277,12 @@ function fromYaml(text){
   const col=e.style.color||"#1a1a1a",fs=num(e.style["font-size"]);
   if(e.type==="state-icon"||e.type==="icon"){
    const isz=num(e.style["--mdc-icon-size"]);
-   out.push({entity:e.entity,type:guessType(e.entity),icon:e.icon||"mdi:eye",mode:"icon",prefix:"",action:ta||"more-info",left:l,top:t,color:col,size:16,iconSize:isNaN(isz)?26:Math.round(isz),textPos:"below"})}
+   out.push({entity:e.entity,type:guessType(e.entity),icon:e.icon||"mdi:eye",mode:"icon",prefix:"",action:ta||"more-info",left:l,top:t,color:col,iconColor:col,size:16,iconSize:isNaN(isz)?26:Math.round(isz),textPos:"below"})}
   else if(e.type==="state-label"){
    const m=out.find(o=>o.entity===e.entity&&o.mode==="icon"&&o.left===l&&o.top===t);
    const prefix=(e.prefix||"").trim();
-   if(m){m.mode="both";m.prefix=prefix;if(!isNaN(fs))m.size=fs;m.textPos=parsePos(e.style.transform)}
-   else out.push({entity:e.entity,type:guessType(e.entity),icon:"mdi:"+MDI_TYPES[guessType(e.entity)][0],mode:"text",prefix,action:ta||"more-info",left:l,top:t,color:col,size:isNaN(fs)?16:fs,iconSize:26,textPos:"below"})}}
+   if(m){m.mode="both";m.prefix=prefix;m.color=col;if(!isNaN(fs))m.size=fs;m.textPos=parsePos(e.style.transform)}
+   else out.push({entity:e.entity,type:guessType(e.entity),icon:"mdi:"+MDI_TYPES[guessType(e.entity)][0],mode:"text",prefix,action:ta||"more-info",left:l,top:t,color:col,iconColor:col,size:isNaN(fs)?16:fs,iconSize:26,textPos:"below"})}}
  out.forEach(o=>{if(covers.has(o.entity))o.action="cover"});
  return out}
 function applyText(text){
@@ -296,16 +300,22 @@ $("saveBtn").onclick=async()=>{closeMenus();const txt=$("yaml").value;
 function closeMenus(){document.querySelectorAll("details.menu").forEach(d=>d.open=false)}
 document.addEventListener("click",e=>{document.querySelectorAll("details.menu").forEach(d=>{if(!d.contains(e.target))d.open=false})});
 document.querySelectorAll(".dd button").forEach(b=>b.addEventListener("click",()=>setTimeout(closeMenus,0)));
-let iconsBuilt=false;
+let iconSel=null,iconAssign=false;
+function setIconSel(n){iconSel=n;$("isel").textContent=n?"mdi:"+n:"Nothing selected";$("icopyBtn").disabled=!n;$("iassignBtn").disabled=!n;
+ document.querySelectorAll("#igrid button").forEach(b=>b.classList.toggle("on",b.dataset.n===n))}
 function buildIcons(){const g=$("igrid"),q=$("isearch").value.trim().toLowerCase();
  const names=Object.keys(MDI_ALL).filter(n=>!q||n.includes(q)).sort();$("icount").textContent=names.length+" icons";
- g.innerHTML="";names.slice(0,600).forEach(n=>{const b=document.createElement("button");b.title="mdi:"+n;b.innerHTML=`<svg viewBox="0 0 24 24"><path d="${MDI_ALL[n]}"/></svg><span>${n}</span>`;
-  b.onclick=()=>{const full="mdi:"+n;navigator.clipboard&&navigator.clipboard.writeText(full).catch(()=>{});
-   const d=state.devices.find(x=>x.id===state.sel);if(d){d.icon=full;state.typeIcons[d.type]=n;render()}msg("Copied "+full)};g.appendChild(b)});
+ g.innerHTML="";names.slice(0,600).forEach(n=>{const b=document.createElement("button");b.dataset.n=n;b.title="mdi:"+n;b.innerHTML=`<svg viewBox="0 0 24 24"><path d="${MDI_ALL[n]}"/></svg><span>${n}</span>`;
+  if(n===iconSel)b.classList.add("on");b.onclick=()=>setIconSel(n);g.appendChild(b)});
  if(names.length>600){const m=document.createElement("div");m.className="muted";m.textContent="Showing the first 600: refine the search to see more.";g.appendChild(m)}}
-$("iconsBtn").onclick=async()=>{$("idlg").showModal();$("icount").textContent="loading…";await loadAll();if(!window.MDI_ALL){$("icount").textContent="mdi-all.js not found";return}buildIcons();$("isearch").focus()};
+async function openIcons(assign){iconAssign=assign&&!!state.devices.find(x=>x.id===state.sel);$("iassignBtn").style.display=iconAssign?"":"none";
+ setIconSel(null);$("idlg").showModal();$("icount").textContent="loading…";await loadAll();
+ if(!window.MDI_ALL){$("icount").textContent="mdi-all.js not found";return}buildIcons();$("isearch").focus()}
+$("iconsBtn").onclick=()=>openIcons(false);
 $("isearch").addEventListener("input",()=>{if(window.MDI_ALL)buildIcons()});
 $("icloseBtn").onclick=()=>$("idlg").close();
+$("icopyBtn").onclick=()=>{if(!iconSel)return;const full="mdi:"+iconSel;navigator.clipboard&&navigator.clipboard.writeText(full).catch(()=>{});msg("Copied "+full)};
+$("iassignBtn").onclick=()=>{const d=state.devices.find(x=>x.id===state.sel);if(!d||!iconSel)return;d.icon="mdi:"+iconSel;state.typeIcons[d.type]=iconSel;newTypeNotice=null;render();$("idlg").close();msg("Icon set to mdi:"+iconSel)};
 $("zin").onclick=()=>setZoom(zoom*1.25);$("zout").onclick=()=>setZoom(zoom/1.25);
 addEventListener("keydown",e=>{if(e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA")return;if(e.key==="+"||e.key==="=")setZoom(zoom*1.25);if(e.key==="-")setZoom(zoom/1.25)});
 $("bgBtn").onclick=()=>$("bgfile").click();

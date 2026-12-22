@@ -48,10 +48,9 @@ Select a device on the plan or in the **Devices** list, then use **Selected devi
   - *None*: no action.
 - **Text prefix**: optional text in front of the value.
 - **Text position**: put the value below, above, to the right or to the left of the icon (when showing icon + value).
-- **Color**: applies to both the text and the icon.
-- **Icon size** and **Font size**: set independently.
+- **Icon size** and **Font size**: set independently, each with its own color picker on the same row (icon color and text color).
 - **Position**: fine-tune x / y in percent.
-- **Icon**: for every new type of sensor the editor proposes 5 monochrome mdi icons in the same color as the text. Your choice is remembered for the next devices of the same type. You can also type any `mdi:` icon name. To browse every available icon, use **View > All icons...**: click an icon to copy its name (and put it in the Icon field of the selected device).
+- **Icon**: for every new type of sensor the editor proposes 5 monochrome mdi icons in the same color as the text. Your choice is remembered for the next devices of the same type. You can also type any `mdi:` icon name. To browse every available icon, press **Browse...** next to the Icon field (or use **View > All icons...**). Click an icon to select it, then press **Copy** (copies `mdi:name`), **Assign** (sets it on the selected device; only available when opened from the Icon field) or **Close**.
 
 To remove a device, press the ✕ next to it in the **Devices** list.
 
