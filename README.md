@@ -48,21 +48,24 @@ Select a device on the plan or in the **Devices** list, then use **Selected devi
   - *None*: no action.
 - **Text prefix**: optional text in front of the value.
 - **Text position**: put the value below, above, to the right or to the left of the icon (when showing icon + value).
-- **Icon size** and **Font size**: set independently, each with its own color picker on the same row (icon color and text color).
+- **Icon size** and **Font size**: set independently, each with its own color swatch on the same row (icon color and text color). Clicking a swatch opens a single dialog with a color square, hue slider, preset swatches and the HTML hex code (type it or pick it); press OK to apply or Cancel to leave the color unchanged.
 - **Position**: fine-tune x / y in percent.
-- **Icon**: for every new type of sensor the editor proposes 5 monochrome mdi icons in the same color as the text. Your choice is remembered for the next devices of the same type. You can also type any `mdi:` icon name. To browse every available icon, press **Browse...** next to the Icon field (or use **View > All icons...**). Click an icon to select it, then press **Copy** (copies `mdi:name`), **Assign** (sets it on the selected device; only available when opened from the Icon field) or **Close**.
+- **Icon**: for every new type of sensor the editor proposes 5 monochrome mdi icons in the icon color. Your choice is remembered for the next devices of the same type. You can also type any `mdi:` icon name. To browse every available icon, press **Browse...** next to the Icon field (or use **File > All icons...**). Click an icon to select it, then press **Copy** (copies `mdi:name`), **Assign** (sets it on the selected device; only available when opened from the Icon field) or **Close**.
 
 To remove a device, press the ✕ next to it in the **Devices** list.
+
+### Resizing the sidebar
+
+Drag the thin vertical bar between the sidebar and the map to make the sidebar wider or narrower. The width is remembered; double-click the bar to reset it.
 
 ### Background image and zoom
 
 - **File > Load background PNG...** replaces the floor plan. The dashboard width is set automatically from the image width.
-- **View > Dashboard size** shows the size of the dashboard, which is read from the background image (it cannot be edited). Text and icon sizes in the preview are in the same pixels as the image.
-- **View > Zoom in / Zoom out** (or the `+` and `-` keys) changes only the editor view. The current zoom level is shown at the top left of the map. Positions and YAML are not affected. Use the scroll bars to move around the map.
+- The **+** and **-** buttons at the top left of the map (or the `+` and `-` keys) zoom the editor view in and out, and the zoom level between them updates. Click the zoom level to see the original size of the background image, which is also the dashboard size (it cannot be edited); click it again to go back. Text and icon sizes in the preview are in the same pixels as the image. Zoom changes only the editor view: positions and YAML are not affected. Use the scroll bars to move around the map.
 
 ### YAML: copy, save, open, import
 
-- **Copy** (top bar) copies the YAML to the clipboard.
+- The **📋 YAML** button (top bar, next to the File menu) copies the YAML to the clipboard.
 - **File > View YAML** shows the generated YAML. You can edit it there and press **Import from text** to load it back.
 - **File > Save...** saves `pianta.yaml` (a Save dialog in Chrome/Edge, otherwise a download).
 - **File > Open .yaml file...** loads a previously saved file. The editor reads the first `picture-elements` card it finds.
@@ -92,6 +95,7 @@ views:
 Notes:
 
 - Positions use `top` / `left` in percent.
+- Icons are colored with `--state-icon-color` and `state_color: false`, so the color you pick is always used (Home Assistant's automatic on/off state colors are disabled).
 - Cover buttons use `perform-action`, which needs Home Assistant 2024.8 or newer.
 - If the dashboard does not update after pasting, reload the page with Ctrl+F5 to clear the browser cache.
 

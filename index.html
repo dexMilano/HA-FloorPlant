@@ -9,13 +9,13 @@ body{margin:0;font:14px system-ui,sans-serif;background:#1c1c1e;color:#eee;displ
 #top{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 12px;background:#2a2a2d;border-bottom:1px solid #444}
 #body{flex:1;display:flex;min-height:0}
 dialog{background:#2a2a2d;color:#eee;border:1px solid #555;width:min(900px,90vw)}dialog::backdrop{background:#000a}
-aside{width:340px;min-width:340px;overflow:auto;padding:12px;background:#2a2a2d;border-right:1px solid #444}
+aside{width:340px;min-width:240px;max-width:70vw;overflow:auto;padding:12px;background:#2a2a2d;border-right:1px solid #444}
 main{flex:1;min-width:0;padding:8px;display:flex}
 h3{margin:14px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#9ab}
 input,select,textarea,button{font:inherit;color:#eee;background:#3a3a3e;border:1px solid #555;border-radius:4px;padding:5px 7px}
 button{cursor:pointer}button:hover{background:#4a4a50}
 button.primary{background:#2d6cdf;border-color:#2d6cdf}
-.row{display:flex;gap:6px;margin:5px 0;align-items:center}.row>label{width:96px;color:#aaa}.row>input,.row>select{flex:1;min-width:0}.row>input[type=range]{padding:0}.row>.val{width:40px;text-align:right;font-size:12px;color:#ccc}
+.row{display:flex;gap:6px;margin:5px 0;align-items:center}.row>label{width:96px;color:#aaa}.row>input,.row>select{flex:1;min-width:0}.row>input[type=range]{padding:0}.swatch{width:34px;height:28px;padding:0;border:2px solid #888;border-radius:4px;flex:none}.row>.val{width:40px;text-align:right;font-size:12px;color:#ccc}
 input[type=color]{padding:0;height:28px;width:48px;flex:none}
 #wrap{background:#111;border:1px solid #444;overflow:auto;position:relative;flex:1}
 #sizer{position:relative}
@@ -39,7 +39,8 @@ input[type=color]{padding:0;height:28px;width:48px;flex:none}
 textarea#yaml{width:100%;height:60vh;font-family:Consolas,monospace;font-size:12px;white-space:pre}
 .bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .muted{color:#999;font-size:12px}
-main{position:relative}#zlab{position:absolute;left:18px;top:14px;z-index:5;background:#000a;color:#fff;font-size:12px;padding:2px 7px;border-radius:10px;pointer-events:none}
+#split{width:6px;flex:none;cursor:col-resize;background:#444;touch-action:none}#split:hover,#split.drag{background:#2d6cdf}
+main{position:relative}#zbar{position:absolute;left:18px;top:14px;z-index:5;display:flex;gap:2px;align-items:center}#zbar button{background:#000b;color:#fff;border:0;border-radius:10px;padding:2px 9px;font-size:13px;line-height:18px}#zbar button:hover{background:#000}#zlab{min-width:96px;font-size:12px!important}
 .menu .dd .info{padding:6px 10px;color:#aaa;font-size:12px}
 #igrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px;height:60vh;overflow:auto;align-content:start;margin-top:6px}
 #igrid button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 2px;font-size:10px;background:#e6e6e6;color:#222;border:1px solid #bbb;word-break:break-all}
@@ -49,19 +50,14 @@ main{position:relative}#zlab{position:absolute;left:18px;top:14px;z-index:5;back
 <body>
 <div id="top">
  <b>HA-FloorPlant</b>
- <button id="copyBtn" title="Copy YAML to clipboard" style="font-size:16px">📋 Copy</button>
  <details class="menu" id="mFile"><summary>File ▾</summary><div class="dd">
   <button id="yamlBtn">View YAML</button>
   <button id="saveBtn">Save…</button>
   <button id="fileBtn">Open .yaml file…</button>
   <hr><button id="bgBtn">Load background PNG…</button>
+  <button id="iconsBtn">All icons…</button>
  </div></details>
- <details class="menu" id="mView"><summary>View ▾</summary><div class="dd">
-  <button id="zin">Zoom in (+)</button>
-  <button id="zout">Zoom out (−)</button>
-  <hr><div class="info" id="dashInfo">Dashboard size: —</div>
-  <hr><button id="iconsBtn">All icons…</button>
- </div></details>
+ <button id="copyBtn" title="Copy YAML to clipboard" style="font-size:16px">📋 YAML</button>
  <input type="file" id="file" accept=".yaml,.yml,.txt" hidden><input type="file" id="bgfile" accept="image/png,image/jpeg,image/webp" hidden>
  <span class="muted" id="msg"></span>
 </div>
@@ -75,12 +71,21 @@ main{position:relative}#zlab{position:absolute;left:18px;top:14px;z-index:5;back
  <h3>Selected device</h3>
  <div id="props"><div class="muted">None selected</div></div>
 </aside>
-<main><div id="zlab">100%</div><div id="wrap"><div id="sizer"><div id="stage"></div></div></div></main>
+<div id="split" title="Drag to resize the sidebar (double-click to reset)"></div>
+<main><div id="zbar"><button id="zout" title="Zoom out">−</button><button id="zlab" title="Click to show the original image size">Zoom 100%</button><button id="zin" title="Zoom in">+</button></div><div id="wrap"><div id="sizer"><div id="stage"></div></div></div></main>
 </div>
 <dialog id="dlg">
  <div class="bar"><b>YAML</b><button id="applyBtn">Import from text</button><button id="copyBtn2">Copy</button><button id="closeBtn">Close</button></div>
  <textarea id="yaml" spellcheck="false"></textarea>
  <div class="muted">Put the floor plan image in <code>config/www/</code> (served as <code>/local/&lt;file name&gt;</code>).</div>
+</dialog>
+<dialog id="cdlg" style="width:280px">
+ <div class="bar"><b id="ctitle">Color</b></div>
+ <canvas id="csv" width="240" height="160" style="display:block;margin:8px 0;border-radius:4px;cursor:crosshair;touch-action:none"></canvas>
+ <input type="range" id="chue" min="0" max="360" value="0" style="width:100%;padding:0;height:14px;border-radius:7px;appearance:none;background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)">
+ <div id="cpal" style="display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:8px 0"></div>
+ <div class="row"><div id="cprev" style="width:44px;height:30px;border:2px solid #888;border-radius:4px;flex:none"></div><input id="chex" maxlength="7" placeholder="#rrggbb" style="font-family:Consolas,monospace;font-size:16px"></div>
+ <div class="bar" style="justify-content:flex-end;margin-top:8px"><button id="ccancel">Cancel</button><button id="cok" class="primary">OK</button></div>
 </dialog>
 <dialog id="idlg">
  <div class="bar"><b>All icons</b><input id="isearch" placeholder="search, e.g. blinds" style="flex:1"><span class="muted" id="icount"></span></div>
@@ -132,7 +137,8 @@ const iconName=i=>(i||"").replace(/^mdi:/,"");
 // ---------- stage ----------
 const stage=$("stage"),wrap=$("wrap");
 function fit(){const w=IMG_W,h=IMG_H;stage.style.width=w+"px";stage.style.height=h+"px";
- stage.style.transform=`scale(${zoom})`;$("sizer").style.width=w*zoom+"px";$("sizer").style.height=h*zoom+"px";$("zlab").textContent="Zoom "+Math.round(zoom*100)+"%";$("dashInfo").textContent=`Dashboard size: ${IMG_W} × ${IMG_H} px (from background image)`}
+ stage.style.transform=`scale(${zoom})`;$("sizer").style.width=w*zoom+"px";$("sizer").style.height=h*zoom+"px";updZ()}
+let showSize=false;function updZ(){$("zlab").textContent=showSize?`${IMG_W} × ${IMG_H} px · ${Math.round(zoom*100)}%`:"Zoom "+Math.round(zoom*100)+"%"}
 function setZoom(z){zoom=Math.min(4,Math.max(0.25,+z.toFixed(2)));fit()}
 function setBg(url,name,w,h){stage.style.backgroundImage=`url("${url}")`;IMG_W=w;IMG_H=h;bgName=name;fit();render()}
 const hasToggle=d=>d.action==="toggle"&&d.mode!=="text";
@@ -201,8 +207,8 @@ function renderProps(){const P=$("props"),d=state.devices.find(x=>x.id===state.s
  <div class="row"><label>Tap action</label><select data-k="action">${[["more-info","Open HA dialog (more-info)"],["toggle","Toggle switch (on/off)"],["cover","Cover: up / stop / down"],["none","None"]].map(([v,t])=>`<option value="${v}"${d.action===v?" selected":""}>${t}</option>`).join("")}</select></div>
  <div class="row"><label>Text position</label><select data-k="textPos"${d.mode==="both"?"":" disabled"}>${[["below","Below icon"],["above","Above icon"],["right","Right of icon"],["left","Left of icon"]].map(([v,t])=>`<option value="${v}"${(d.textPos||"below")===v?" selected":""}>${t}</option>`).join("")}</select></div>
  <div class="row"><label>Text prefix</label><input data-k="prefix" value="${d.prefix||""}" placeholder="optional"></div>
- <div class="row"><label>Icon size</label><input type="range" data-k="iconSize" min="12" max="96" value="${d.iconSize}"><span class="val">${d.iconSize}px</span><input type="color" data-k="iconColor" value="${d.iconColor}" title="Icon color"></div>
- <div class="row"><label>Font size</label><input type="range" data-k="size" min="8" max="64" value="${d.size}"><span class="val">${d.size}px</span><input type="color" data-k="color" value="${d.color}" title="Text color"></div>
+ <div class="row"><label>Icon size</label><input type="range" data-k="iconSize" min="12" max="96" value="${d.iconSize}"><span class="val">${d.iconSize}px</span><button class="swatch" data-ck="iconColor" style="background:${d.iconColor}" title="Icon color ${d.iconColor}"></button></div>
+ <div class="row"><label>Font size</label><input type="range" data-k="size" min="8" max="64" value="${d.size}"><span class="val">${d.size}px</span><button class="swatch" data-ck="color" style="background:${d.color}" title="Text color ${d.color}"></button></div>
  <div class="row"><label>Position</label><input data-k="left" type="number" step="0.1" value="${d.left}"><input data-k="top" type="number" step="0.1" value="${d.top}"><span class="muted">% x / y</span></div>
  <div class="${isNew?"hint new":"hint"}">${isNew?"New sensor type: pick one of the 5 suggested icons.":"Suggested icons for this type:"}</div>
  <div class="icons" style="color:${d.iconColor}">${sugg.map(n=>`<button data-icon="mdi:${n}" class="${iconName(d.icon)===n?"on":""}" title="mdi:${n}">${svg(n,34)}</button>`).join("")}</div>
@@ -215,6 +221,7 @@ function renderProps(){const P=$("props"),d=state.devices.find(x=>x.id===state.s
   else d[k]=v;
   if(k==="icon")state.typeIcons[d.type]=iconName(v);
   if(inp.type==="range"){inp.nextElementSibling.textContent=v+"px";render(true)}else if(inp.type==="color"){if(k==="iconColor"){const ic=P.querySelector(".icons");if(ic)ic.style.color=v}render(true)}else render()}));
+ P.querySelectorAll("[data-ck]").forEach(b=>b.onclick=()=>openColor(d,b.dataset.ck,b));
  const bb=P.querySelector("#browseBtn");if(bb)bb.onclick=()=>openIcons(true);
  P.querySelectorAll("[data-icon]").forEach(b=>b.onclick=()=>{d.icon=b.dataset.icon;state.typeIcons[d.type]=iconName(d.icon);newTypeNotice=null;render()})}
 
@@ -240,16 +247,16 @@ function toYaml(){
   const pos={top:d.top+"%",left:d.left+"%"};
   const L=layout(d),isz=L.isz;
   if(d.mode!=="text"){
-   els.push({type:"state-icon",entity:d.entity,icon:d.icon,style:{...pos,color:d.iconColor,"--mdc-icon-size":isz+"px"}})}
+   els.push({type:"state-icon",entity:d.entity,icon:d.icon,state_color:false,style:{...pos,color:d.iconColor,"--state-icon-color":d.iconColor,"--mdc-icon-size":isz+"px"}})}
   const act=a=>a==="cover"?{action:"more-info"}:a==="none"?{action:"none"}:{action:a};
   if(d.mode!=="text"){els[els.length-1].tap_action=act(d.action)}
   if(d.mode!=="icon"){
    const st={...pos,color:d.color,"font-size":d.size+"px","font-weight":"500"};
    if(d.mode==="both")st.transform=L.labelTransform();
    const e={type:"state-label",entity:d.entity};if(d.prefix)e.prefix=d.prefix+" ";e.tap_action=act(d.action);e.style=st;els.push(e)}
-  if(hasToggle(d)){const tst=(c)=>({...pos,color:c,"--mdc-icon-size":L.tsz+"px",transform:`translate(-50%, calc(-50% + ${L.yT}px))`});
-   els.push({type:"conditional",conditions:[{entity:d.entity,state:"on"}],elements:[{type:"state-icon",entity:d.entity,icon:"mdi:toggle-switch",tap_action:{action:"toggle"},style:tst("#2e9e44")}]});
-   els.push({type:"conditional",conditions:[{entity:d.entity,state_not:"on"}],elements:[{type:"state-icon",entity:d.entity,icon:"mdi:toggle-switch-off",tap_action:{action:"toggle"},style:tst("#888888")}]})}
+  if(hasToggle(d)){const tst=(c)=>({...pos,color:c,"--state-icon-color":c,"--mdc-icon-size":L.tsz+"px",transform:`translate(-50%, calc(-50% + ${L.yT}px))`});
+   els.push({type:"conditional",conditions:[{entity:d.entity,state:"on"}],elements:[{type:"state-icon",entity:d.entity,icon:"mdi:toggle-switch",state_color:false,tap_action:{action:"toggle"},style:tst("#2e9e44")}]});
+   els.push({type:"conditional",conditions:[{entity:d.entity,state_not:"on"}],elements:[{type:"state-icon",entity:d.entity,icon:"mdi:toggle-switch-off",state_color:false,tap_action:{action:"toggle"},style:tst("#888888")}]})}
   if(d.action==="cover"){
    [["arrow-up","open_cover",-1],["stop","stop_cover",0],["arrow-down","close_cover",1]].forEach(([n,svc,k])=>els.push({type:"icon",icon:"mdi:"+n,
     tap_action:{action:"perform-action",perform_action:"cover."+svc,target:{entity_id:d.entity}},
@@ -274,10 +281,10 @@ function fromYaml(text){
  for(const e of els){if(!e||!e.entity||!e.style)continue;
   const l=num(e.style.left),t=num(e.style.top);if(isNaN(l)||isNaN(t))continue;
   const ta=e.tap_action&&e.tap_action.action;
-  const col=e.style.color||"#1a1a1a",fs=num(e.style["font-size"]);
+  const col=e.style.color||"#1a1a1a",icol=e.style["--state-icon-color"]||col,fs=num(e.style["font-size"]);
   if(e.type==="state-icon"||e.type==="icon"){
    const isz=num(e.style["--mdc-icon-size"]);
-   out.push({entity:e.entity,type:guessType(e.entity),icon:e.icon||"mdi:eye",mode:"icon",prefix:"",action:ta||"more-info",left:l,top:t,color:col,iconColor:col,size:16,iconSize:isNaN(isz)?26:Math.round(isz),textPos:"below"})}
+   out.push({entity:e.entity,type:guessType(e.entity),icon:e.icon||"mdi:eye",mode:"icon",prefix:"",action:ta||"more-info",left:l,top:t,color:icol,iconColor:icol,size:16,iconSize:isNaN(isz)?26:Math.round(isz),textPos:"below"})}
   else if(e.type==="state-label"){
    const m=out.find(o=>o.entity===e.entity&&o.mode==="icon"&&o.left===l&&o.top===t);
    const prefix=(e.prefix||"").trim();
@@ -300,6 +307,34 @@ $("saveBtn").onclick=async()=>{closeMenus();const txt=$("yaml").value;
 function closeMenus(){document.querySelectorAll("details.menu").forEach(d=>d.open=false)}
 document.addEventListener("click",e=>{document.querySelectorAll("details.menu").forEach(d=>{if(!d.contains(e.target))d.open=false})});
 document.querySelectorAll(".dd button").forEach(b=>b.addEventListener("click",()=>setTimeout(closeMenus,0)));
+let colDev=null,colKey=null,cH=0,cS=0,cV=0;
+function hsv2hex(h,s,v){const f=n=>{const k=(n+h/60)%6;const x=v-v*s*Math.max(0,Math.min(k,4-k,1));return Math.round(x*255).toString(16).padStart(2,"0")};return "#"+f(5)+f(3)+f(1)}
+function hex2hsv(x){const r=parseInt(x.slice(1,3),16)/255,g=parseInt(x.slice(3,5),16)/255,b=parseInt(x.slice(5,7),16)/255;
+ const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;
+ if(d){h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360}
+ return [h,mx?d/mx:0,mx]}
+const PAL=["#1a1a1a","#555555","#999999","#ffffff","#cc0000","#e66100","#e6a800","#f5d90a","#2e9e44","#26a269","#1a5fb4","#3584e4","#613583","#c061cb","#865e3c","#e01b8f"];
+function drawSV(){const c=$("csv"),g=c.getContext("2d"),w=c.width,h=c.height;
+ g.fillStyle=hsv2hex(cH,1,1);g.fillRect(0,0,w,h);
+ let l=g.createLinearGradient(0,0,w,0);l.addColorStop(0,"#fff");l.addColorStop(1,"rgba(255,255,255,0)");g.fillStyle=l;g.fillRect(0,0,w,h);
+ l=g.createLinearGradient(0,0,0,h);l.addColorStop(0,"rgba(0,0,0,0)");l.addColorStop(1,"#000");g.fillStyle=l;g.fillRect(0,0,w,h);
+ const x=cS*w,y=(1-cV)*h;g.beginPath();g.arc(x,y,7,0,7);g.lineWidth=2;g.strokeStyle="#fff";g.stroke();g.beginPath();g.arc(x,y,8.5,0,7);g.lineWidth=1;g.strokeStyle="#000";g.stroke()}
+function colorChanged(fromHex){const hex=hsv2hex(cH,cS,cV);if(!fromHex)$("chex").value=hex;$("cprev").style.background=hex;$("chue").value=Math.round(cH);drawSV();$("cok").disabled=false}
+function setColorHex(v){const [h,s_,v_]=hex2hsv(v);if(s_>0&&v_>0)cH=h;cS=s_;cV=v_;colorChanged(true)}
+function openColor(d,k,anchor){colDev=d;colKey=k;$("ctitle").textContent=k==="iconColor"?"Icon color":"Text color";
+ const v=d[k];$("chex").value=v;setColorHex(v);const dg=$("cdlg");dg.showModal();
+ if(anchor){const r=anchor.getBoundingClientRect(),w=dg.offsetWidth,h=dg.offsetHeight,m=8;
+  let x=r.right+m;if(x+w>innerWidth-m)x=Math.max(m,r.left-w-m);
+  let y=Math.min(Math.max(m,r.top-h/2),innerHeight-h-m);
+  dg.style.position="fixed";dg.style.margin="0";dg.style.left=x+"px";dg.style.top=Math.max(m,y)+"px"}}
+(function(){const p=$("cpal");PAL.forEach(c=>{const b=document.createElement("button");b.style.cssText=`background:${c};height:22px;padding:0;border:1px solid #777;border-radius:4px`;b.title=c;b.onclick=()=>{$("chex").value=c;setColorHex(c)};p.appendChild(b)});
+ const cv=$("csv");const pick=e=>{const r=cv.getBoundingClientRect();cS=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));cV=1-Math.min(1,Math.max(0,(e.clientY-r.top)/r.height));colorChanged(false)};
+ cv.addEventListener("pointerdown",e=>{cv.setPointerCapture(e.pointerId);pick(e);const mv=ev=>pick(ev),up=()=>{cv.removeEventListener("pointermove",mv);cv.removeEventListener("pointerup",up)};cv.addEventListener("pointermove",mv);cv.addEventListener("pointerup",up)});
+ $("chue").addEventListener("input",()=>{cH=+$("chue").value;colorChanged(false)})})();
+$("chex").addEventListener("input",()=>{let v=$("chex").value.trim();if(v&&v[0]!=="#")v="#"+v;const ok=/^#[0-9a-f]{6}$/i.test(v);$("cok").disabled=!ok;if(ok){const [h,s_,v_]=hex2hsv(v);if(s_>0&&v_>0)cH=h;cS=s_;cV=v_;colorChanged(true)}});
+$("ccancel").onclick=()=>$("cdlg").close();
+$("cok").onclick=()=>{let v=$("chex").value.trim();if(v[0]!=="#")v="#"+v;if(!/^#[0-9a-f]{6}$/i.test(v))return;colDev[colKey]=v.toLowerCase();$("cdlg").close();render()};
+$("chex").addEventListener("keydown",e=>{if(e.key==="Enter"&&!$("cok").disabled){e.preventDefault();$("cok").click()}});
 let iconSel=null,iconAssign=false;
 function setIconSel(n){iconSel=n;$("isel").textContent=n?"mdi:"+n:"Nothing selected";$("icopyBtn").disabled=!n;$("iassignBtn").disabled=!n;
  document.querySelectorAll("#igrid button").forEach(b=>b.classList.toggle("on",b.dataset.n===n))}
@@ -316,6 +351,14 @@ $("isearch").addEventListener("input",()=>{if(window.MDI_ALL)buildIcons()});
 $("icloseBtn").onclick=()=>$("idlg").close();
 $("icopyBtn").onclick=()=>{if(!iconSel)return;const full="mdi:"+iconSel;navigator.clipboard&&navigator.clipboard.writeText(full).catch(()=>{});msg("Copied "+full)};
 $("iassignBtn").onclick=()=>{const d=state.devices.find(x=>x.id===state.sel);if(!d||!iconSel)return;d.icon="mdi:"+iconSel;state.typeIcons[d.type]=iconSel;newTypeNotice=null;render();$("idlg").close();msg("Icon set to mdi:"+iconSel)};
+(function(){const as=document.querySelector("aside"),sp=$("split");
+ const w0=+localStorage.getItem("pianta-side");if(w0)as.style.width=w0+"px";
+ sp.addEventListener("pointerdown",e=>{sp.setPointerCapture(e.pointerId);sp.classList.add("drag");
+  const mv=ev=>{as.style.width=Math.min(innerWidth*0.7,Math.max(240,ev.clientX))+"px"},
+  up=()=>{sp.classList.remove("drag");sp.removeEventListener("pointermove",mv);sp.removeEventListener("pointerup",up);localStorage.setItem("pianta-side",parseInt(as.style.width))};
+  sp.addEventListener("pointermove",mv);sp.addEventListener("pointerup",up)});
+ sp.addEventListener("dblclick",()=>{as.style.width="340px";localStorage.removeItem("pianta-side")})})();
+$("zlab").onclick=()=>{showSize=!showSize;updZ()};
 $("zin").onclick=()=>setZoom(zoom*1.25);$("zout").onclick=()=>setZoom(zoom/1.25);
 addEventListener("keydown",e=>{if(e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA")return;if(e.key==="+"||e.key==="=")setZoom(zoom*1.25);if(e.key==="-")setZoom(zoom/1.25)});
 $("bgBtn").onclick=()=>$("bgfile").click();
