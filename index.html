@@ -167,7 +167,7 @@ function render(skipProps){
   el.style.cssText+=`left:${d.left}%;top:${d.top}%;color:${d.color};font-size:${d.size}px;transform:translate(-50%,-50%)`;
   const L=layout(d),isz=L.isz;
   const sample=TYPES[d.type]?TYPES[d.type][1]:"";
-  const text=(d.prefix?d.prefix+" ":"")+sample;
+  const text=(d.prefix?d.prefix+" ":"")+sample+(d.suffix||"");
   const ICO=n=>`<span style="display:flex;color:${d.iconColor}">${svg(n,isz)}</span>`;
   if(d.mode==="icon")el.innerHTML=ICO(d.icon);
   else if(d.mode==="text")el.textContent=text;
@@ -211,6 +211,8 @@ function renderProps(){const P=$("props"),d=state.devices.find(x=>x.id===state.s
  <div class="row"><label>Show</label><select data-k="mode">${[["both","Icon + value"],["icon","Icon only"],["text","Value only"]].map(([v,t])=>`<option value="${v}"${d.mode===v?" selected":""}>${t}</option>`).join("")}</select></div>
  <div class="row"><label>Tap action</label><select data-k="action">${[["more-info","Open HA dialog (more-info)"],["toggle","Toggle switch (on/off)"],["cover","Cover: up / stop / down"],["none","None"]].map(([v,t])=>`<option value="${v}"${d.action===v?" selected":""}>${t}</option>`).join("")}</select></div>
  <div class="row"><label>Text position</label><select data-k="textPos"${d.mode==="both"?"":" disabled"}>${[["below","Below icon"],["above","Above icon"],["right","Right of icon"],["left","Left of icon"]].map(([v,t])=>`<option value="${v}"${(d.textPos||"below")===v?" selected":""}>${t}</option>`).join("")}</select></div>
+ <div class="row"><label>Attribute</label><input data-k="attribute" value="${d.attribute||""}" placeholder="optional, e.g. current_temperature" title="Show this attribute of the entity instead of its state (e.g. current_temperature for a water heater)"></div>
+ <div class="row"><label>Text suffix</label><input data-k="suffix" value="${d.suffix||""}" placeholder="optional, e.g. &quot; °C&quot;"></div>
  <div class="row"><label>Text prefix</label><input data-k="prefix" value="${d.prefix||""}" placeholder="optional"></div>
  <div class="row"><label>Icon size</label><input type="range" data-k="iconSize" min="12" max="96" value="${d.iconSize}"><span class="val">${d.iconSize}px</span><button class="swatch" data-ck="iconColor" style="background:${d.iconColor}" title="Icon color ${d.iconColor}"></button></div>
  <div class="row"><label>Font size</label><input type="range" data-k="size" min="8" max="64" value="${d.size}"><span class="val">${d.size}px</span><button class="swatch" data-ck="color" style="background:${d.color}" title="Text color ${d.color}"></button></div>
@@ -220,6 +222,7 @@ function renderProps(){const P=$("props"),d=state.devices.find(x=>x.id===state.s
  <div class="row"><label>Icon (mdi)</label><input data-k="icon" value="${d.icon}" placeholder="mdi:thermometer"><button id="browseBtn" title="Browse all icons">Browse…</button></div>`;
  P.querySelectorAll("[data-k]").forEach(inp=>inp.addEventListener(inp.tagName==="SELECT"||inp.type==="range"||inp.type==="color"?"input":"change",()=>{
   let v=inp.value;const k=inp.dataset.k;
+  if(k==="entity"){v=v.trim();if(!/^[a-z_]+\.\w+$/i.test(v)){msg("Invalid entity (format domain.name): not changed");render();return}}
   if(["size","iconSize","left","top"].includes(k))v=+v;
   if((k==="color"||k==="iconColor")&&!/^#[0-9a-f]{6}$/i.test(v))return;
   if(k==="type"){d.type=v;d.action=ACT_DEF(v);const ic=state.typeIcons[v];d.icon="mdi:"+(ic||MDI_TYPES[v][0]);if(!ic){newTypeNotice=v}}
@@ -249,6 +252,7 @@ function msg(t){$("msg").textContent=t;clearTimeout(msg.t);msg.t=setTimeout(()=>
 function toYaml(){
  const els=[];
  for(const d of state.devices){
+  if(!d.entity||!/^[a-z_]+\.\w+$/i.test(d.entity))continue; // never export an element without a valid entity
   const pos={top:d.top+"%",left:d.left+"%"};
   const L=layout(d),isz=L.isz;
   if(d.mode!=="text"){
@@ -258,7 +262,7 @@ function toYaml(){
   if(d.mode!=="icon"){
    const st={...pos,color:d.color,"font-size":d.size+"px","font-weight":"500"};
    if(d.mode==="both")st.transform=L.labelTransform();
-   const e={type:"state-label",entity:d.entity};if(d.prefix)e.prefix=d.prefix+" ";e.tap_action=act(d.action);e.style=st;els.push(e)}
+   const e={type:"state-label",entity:d.entity};if(d.attribute)e.attribute=d.attribute;if(d.prefix)e.prefix=d.prefix+" ";if(d.suffix)e.suffix=d.suffix;e.tap_action=act(d.action);e.style=st;els.push(e)}
   if(hasToggle(d)){const tst=(c)=>({...pos,color:c,"--state-icon-color":c,"--mdc-icon-size":L.tsz+"px",transform:`translate(-50%, calc(-50% + ${L.yT}px))`});
    els.push({type:"conditional",conditions:[{entity:d.entity,state:"on"}],elements:[{type:"state-icon",entity:d.entity,icon:"mdi:toggle-switch",state_color:false,tap_action:{action:"toggle"},style:tst("#2e9e44")}]});
    els.push({type:"conditional",conditions:[{entity:d.entity,state_not:"on"}],elements:[{type:"state-icon",entity:d.entity,icon:"mdi:toggle-switch-off",state_color:false,tap_action:{action:"toggle"},style:tst("#888888")}]})}
@@ -296,8 +300,8 @@ function fromYaml(text){
   else if(e.type==="state-label"){
    const m=out.find(o=>o.entity===e.entity&&o.mode==="icon"&&o.left===l&&o.top===t);
    const prefix=(e.prefix||"").trim();
-   if(m){m.mode="both";m.prefix=prefix;m.color=col;if(!isNaN(fs))m.size=fs;m.textPos=parsePos(e.style.transform)}
-   else out.push({entity:e.entity,type:guessType(e.entity),icon:"mdi:"+MDI_TYPES[guessType(e.entity)][0],mode:"text",prefix,action:ta||"more-info",left:l,top:t,color:col,iconColor:col,size:isNaN(fs)?16:fs,iconSize:26,textPos:"below"})}}
+   if(m){m.mode="both";m.prefix=prefix;m.suffix=e.suffix||"";m.attribute=e.attribute||"";m.color=col;if(!isNaN(fs))m.size=fs;m.textPos=parsePos(e.style.transform)}
+   else out.push({entity:e.entity,type:guessType(e.entity),icon:"mdi:"+MDI_TYPES[guessType(e.entity)][0],mode:"text",prefix,suffix:e.suffix||"",attribute:e.attribute||"",action:ta||"more-info",left:l,top:t,color:col,iconColor:col,size:isNaN(fs)?16:fs,iconSize:26,textPos:"below"})}}
  out.forEach(o=>{if(covers.has(o.entity))o.action="cover"});
  return out}
 function applyText(text){

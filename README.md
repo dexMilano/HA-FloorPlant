@@ -46,7 +46,8 @@ Select a device on the plan or in the **Devices** list, then use **Selected devi
   - *Toggle switch*: toggles the entity (default for lights, switches, outlets and fans). A round on/off switch is drawn under the icon: green when on, grey when off.
   - *Cover: up / stop / down*: draws three small round buttons that call `cover.open_cover`, `cover.stop_cover` and `cover.close_cover` (default for covers/shutters).
   - *None*: no action.
-- **Text prefix**: optional text in front of the value.
+- **Attribute**: optional. Shows an attribute of the entity instead of its state. Useful for entities whose state is not the number you want, for example a `water_heater` whose real water temperature is in `current_temperature` (you can see the attributes in **Developer tools > States**).
+- **Text prefix** and **Text suffix**: optional text before and after the value (for example a suffix ` °C`).
 - **Text position**: put the value below, above, to the right or to the left of the icon (when showing icon + value).
 - **Icon size** and **Font size**: set independently, each with its own color swatch on the same row (icon color and text color). Clicking a swatch opens a single dialog with a color square, hue slider, preset swatches and the HTML hex code (type it or pick it); press OK to apply or Cancel to leave the color unchanged.
 - **Position**: fine-tune x / y in percent.
