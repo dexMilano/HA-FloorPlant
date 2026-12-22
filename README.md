@@ -31,6 +31,7 @@ The generated YAML refers to the image as `/local/<file name>`. Copy the image t
 ### Add a device
 
 1. In **Add device**, type the entity id (for example `light.living_room` or `sensor.kitchen_temperature`) and press **Add**.
+   The entity id is the unique name Home Assistant gives to each device or sensor, and it must match exactly. To find it, open Home Assistant, go to **Settings > Devices & services > Entities** and search for the device: the **Entity ID** column shows it (it is also in the entity's settings dialog, under the cog icon, and in **Developer tools > States**). Copy it from there and paste it into the editor. The part before the dot is the domain (`light`, `switch`, `cover`, `sensor`, ...) and is used to guess the type.
 2. The type (temperature, light, cover, ...) is guessed from the entity id. Change it with the **Type** list if the guess is wrong.
 3. Drag the new element on the plan to place it. The position is stored as a percentage of the image, so it keeps working at any dashboard size.
 
