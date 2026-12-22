@@ -7,7 +7,8 @@ A small local web app that lets you place Home Assistant entities on a floor pla
 | File | Purpose |
 |------|---------|
 | `index.html` | The application. Open this file. |
-| `icons.js` | Material Design Icons (mdi) used for the preview. |
+| `icons.js` | The Material Design Icons (mdi) suggested for each device type. |
+| `mdi-all.js` | The full Material Design Icons set (loaded only when needed, for the icon browser and custom icons). |
 | `js-yaml.min.js` | YAML parser/writer (js-yaml). |
 | `pianta.png` | Your floor plan image (not included in this repository: add your own, or use **File > Load background PNG...**). |
 
@@ -20,7 +21,7 @@ Keep these files together in the same folder.
 
 That's it. Nothing is installed and nothing is sent anywhere. Your work is stored in the browser (local storage) and survives closing the page.
 
-Icons that are not bundled in `icons.js` are downloaded on demand from the jsDelivr CDN the first time you use them, so an internet connection is needed for those only.
+Everything works offline: the full icon set is in `mdi-all.js` (Material Design Icons, Apache-2.0 license).
 
 ### Put the floor plan in Home Assistant
 
@@ -43,20 +44,22 @@ Select a device on the plan or in the **Devices** list, then use **Selected devi
 - **Tap action**: what happens when you tap the element in Home Assistant.
   - *Open HA dialog*: opens the entity's more-info dialog (default for sensors).
   - *Toggle switch*: toggles the entity (default for lights, switches, outlets and fans). A round on/off switch is drawn under the icon: green when on, grey when off.
-  - *Cover: up / stop / down*: draws three round buttons that call `cover.open_cover`, `cover.stop_cover` and `cover.close_cover` (default for covers/shutters).
+  - *Cover: up / stop / down*: draws three small round buttons that call `cover.open_cover`, `cover.stop_cover` and `cover.close_cover` (default for covers/shutters).
   - *None*: no action.
 - **Text prefix**: optional text in front of the value.
-- **Color** and **Size**: apply to both the text and the icon.
+- **Text position**: put the value below, above, to the right or to the left of the icon (when showing icon + value).
+- **Color**: applies to both the text and the icon.
+- **Icon size** and **Font size**: set independently.
 - **Position**: fine-tune x / y in percent.
-- **Icon**: for every new type of sensor the editor proposes 3 monochrome mdi icons in the same color as the text. Your choice is remembered for the next devices of the same type. You can also type any `mdi:` icon name.
+- **Icon**: for every new type of sensor the editor proposes 5 monochrome mdi icons in the same color as the text. Your choice is remembered for the next devices of the same type. You can also type any `mdi:` icon name. To browse every available icon, use **View > All icons...**: click an icon to copy its name (and put it in the Icon field of the selected device).
 
 To remove a device, press the ✕ next to it in the **Devices** list.
 
 ### Background image and zoom
 
 - **File > Load background PNG...** replaces the floor plan. The dashboard width is set automatically from the image width.
-- **Dashboard width px** adjusts the reference width used to render text sizes in the preview. If text looks bigger or smaller in Home Assistant than in the editor, change this value.
-- **View > Zoom in / Zoom out** (or the `+` and `-` keys) changes only the editor view. Positions and YAML are not affected. Use the scroll bars to move around the map.
+- **View > Dashboard size** shows the size of the dashboard, which is read from the background image (it cannot be edited). Text and icon sizes in the preview are in the same pixels as the image.
+- **View > Zoom in / Zoom out** (or the `+` and `-` keys) changes only the editor view. The current zoom level is shown at the top left of the map. Positions and YAML are not affected. Use the scroll bars to move around the map.
 
 ### YAML: copy, save, open, import
 
